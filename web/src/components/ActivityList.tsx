@@ -25,7 +25,7 @@ export function ActivityList({ url }: { url: string }) {
       ) : list.length === 0 ? (
         <Empty title={t('activity.empty')} />
       ) : (
-        <ul className="-my-2 divide-y divide-white/[0.04]">
+        <ul className="-my-2 divide-y divide-tint/[0.04]">
           {list.map((a) => {
             const actor = a.relationships?.actor?.attributes
             const props = Object.entries(a.properties ?? {}).filter(([k]) => k !== 'useragent')
@@ -41,7 +41,7 @@ export function ActivityList({ url }: { url: string }) {
                   {props.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {props.map(([k, v]) => (
-                        <span key={k} className="max-w-full truncate rounded-md bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-zinc-400">
+                        <span key={k} className="max-w-full truncate rounded-md bg-tint/[0.04] px-1.5 py-0.5 font-mono text-xs text-zinc-400">
                           {k}: {value(v)}
                         </span>
                       ))}

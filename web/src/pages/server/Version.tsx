@@ -135,7 +135,7 @@ function Current({ info }: { info: Info }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">{t('version.current')}</p>
           {c ? (
-            <p className="mt-0.5 text-lg font-semibold text-white">
+            <p className="mt-0.5 text-lg font-semibold text-fg">
               {loaderName(info, c.loader)} {c.version}
               <span className="ms-2 text-sm font-normal text-zinc-400">{t('version.buildName', { build: c.build })}</span>
             </p>
@@ -189,7 +189,7 @@ function Progress({ id, info, onFinished }: { id: number; info: Info; onFinished
             <li key={s} className="flex items-center gap-2.5 text-sm">
               <span
                 className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                  done ? 'bg-emerald-500/20 text-emerald-300' : active ? 'bg-ember-500/20 text-ember-400' : 'bg-white/[0.06] text-zinc-500'
+                  done ? 'bg-emerald-500/20 text-emerald-300' : active ? 'bg-ember-500/20 text-ember-400' : 'bg-tint/[0.06] text-zinc-500'
                 }`}
               >
                 {done ? '✓' : active ? <Spinner small /> : i + 1}
@@ -256,10 +256,10 @@ function SwitchForm({ info, onStarted }: { info: Info; onStarted: (id: number, j
                   setBuild('')
                 }}
                 className={`rounded-xl border px-3 py-2.5 text-start transition-colors max-md:min-h-14 ${
-                  loader === l.id ? 'border-ember-500/60 bg-ember-500/10' : 'border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.05]'
+                  loader === l.id ? 'border-ember-500/60 bg-ember-500/10' : 'border-tint/[0.08] bg-tint/[0.02] hover:bg-tint/[0.05]'
                 }`}
               >
-                <span className="block text-sm font-medium text-white">{l.name}</span>
+                <span className="block text-sm font-medium text-fg">{l.name}</span>
                 <span className="block text-xs text-zinc-500">{t(`version.loaders.${l.id}`, { defaultValue: l.modded ? t('version.mods') : t('version.plugins') })}</span>
               </button>
             ))}
@@ -306,7 +306,7 @@ function SwitchForm({ info, onStarted }: { info: Info; onStarted: (id: number, j
             <p className="ms-12 text-xs text-zinc-500">{t('version.backupHint')}</p>
           )}
         </div>
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-zinc-400">{t('version.keeps')}</div>
+        <div className="rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-3 text-xs text-zinc-400">{t('version.keeps')}</div>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {state && !stopped && <span className="text-xs text-amber-300">{t('version.stopFirst')}</span>}
           <ConfirmButton

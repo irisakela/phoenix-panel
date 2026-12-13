@@ -33,7 +33,15 @@ export function Settings() {
               </dd>
             </div>
           </dl>
-          <p className="mt-4 text-xs text-zinc-500">{t('settings.sftpHint')}</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 text-xs text-zinc-500">{t('settings.sftpHint')}</p>
+            <a
+              href={`sftp://${encodeURIComponent(sftpUser)}@${server.sftp_details.ip}:${server.sftp_details.port}`}
+              className="inline-flex items-center justify-center rounded-xl border border-tint/10 bg-tint/[0.04] px-4 py-2 text-sm font-medium text-zinc-200 transition hover:bg-tint/[0.08] max-md:min-h-11 max-sm:w-full"
+            >
+              {t('settings.launchSftp')}
+            </a>
+          </div>
         </Card>
       )}
       <Card title={t('settings.debug')}>

@@ -21,7 +21,7 @@ you already run.
 On a Debian, Ubuntu or RHEL-compatible server, as root:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/sylphiras/phoenix-panel/main/install.sh | bash
+curl -sSL https://raw.githubusercontent.com/sylphiras/phoenix-panel/main/install.sh | bash -s -- --install --from-source
 ```
 
 The installer asks a few questions and sets up everything: MariaDB (or your
@@ -146,6 +146,59 @@ Housekeeping that Pterodactyl runs from cron (marking stuck backups as
 failed after `BACKUP_PRUNE_AGE` minutes, deleting activity older than
 `APP_ACTIVITY_PRUNE_DAYS` days) runs inside Phoenix, so no cron job or queue
 worker is needed.
+
+## Live co-editing
+
+Several people can edit the same file at once in the file editor and see
+each other's cursors and names, like Google Docs. Everyone who opens a file
+joins its live session automatically; the bar above the editor shows who is
+there, and **Save content** writes the shared text to the server as before
+and tells the others it was saved. Undo only takes back your own changes.
+Subusers without permission to change files follow along read-only.
+
+The browsers sync the file over a websocket to the panel
+(`/api/client/servers/{server}/files/collab`), so a reverse proxy in front
+of Phoenix must pass websocket upgrades on (the installer's nginx
+configuration does; Caddy does by default; IIS needs the WebSocket Protocol
+feature). Without them the editor still works, one person at a time.
+Unsaved changes live in the panel's memory and are kept for a minute after
+the last person leaves the file.
+
+![Live co-editing](docs/screenshots/co-editing.png)
+
+## Domains
+
+Users connect domains they own under **Account → Domains**, in one of two
+ways:
+
+- **Any DNS provider:** Phoenix shows a TXT record to add, checks it, and
+  from then on shows exactly which records each server link needs and checks
+  that they are in place.
+- **Cloudflare:** paste an API token (Zone:Read and DNS:Edit) and Phoenix
+  creates and updates the records itself. The DNS records of the domain can
+  also be edited from the panel.
+
+On a server's **Domains** tab they then link a host name (or the domain
+itself) to the server:
+
+- as a **game address**: an A, AAAA or CNAME record for the server's
+  allocation, plus an optional Minecraft (`_minecraft._tcp`) or TeamSpeak SRV
+  record so players can join without typing the port;
+- as a **website**, such as a Dynmap or BlueMap live map: the host name points
+  at the panel, which passes the requests on to one of the server's ports.
+  With the built-in HTTPS and Let's Encrypt (`PHOENIX_TLS_ACME=true` and
+  `PHOENIX_HTTP_LISTEN=:80`) users can turn on **HTTPS** and the panel gets a
+  certificate for the host name automatically.
+
+Every five minutes Phoenix updates the records when a server's address
+changes, checks the records of manual domains, and removes the records of
+deleted servers. Under **Admin → Domains** administrators see every domain,
+set the limits, the address websites point at, and can offer panel domains
+(on Cloudflare) that server owners take subdomains of.
+
+| Server domains | Your domains |
+|---|---|
+| ![Domains](docs/screenshots/domains.png) | ![Your domains](docs/screenshots/account-domains.png) |
 
 ## Goals
 
@@ -285,6 +338,17 @@ internal/server/        HTTP routes
 internal/webui/         embeds the built frontend
 web/                    React + TypeScript frontend
 ```
+
+## Donations
+
+Phoenix is free and open source. If it saves you time, you can support its
+development by donating at **[cash.app/$IrisAkela](https://cash.app/$IrisAkela)**.
+Starring the repository, reporting bugs and sending pull requests help too.
+
+Every page shows a footer reading `© 2026 - <current year> <panel name>`. The
+panel name follows the name set in the admin area and always links to this
+repository, so people can find the source code. Next to it, a permanent
+**Support Phoenix** link points to the donation page above.
 
 ## License
 

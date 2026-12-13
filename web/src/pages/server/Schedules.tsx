@@ -55,7 +55,7 @@ export function Schedules() {
       ) : (
         <Table head={[t('schedules.name'), t('schedules.cron'), t('schedules.lastRun'), t('schedules.nextRun'), '']}>
           {list.map((s) => (
-            <tr key={s.id} className="hover:bg-white/[0.02]">
+            <tr key={s.id} className="hover:bg-tint/[0.02]">
               <Td>
                 <Link to={String(s.id)} className="font-medium text-zinc-100 hover:text-ember-400">
                   {s.name}
@@ -216,8 +216,8 @@ export function ScheduleView() {
         ) : (
           <ol className="space-y-2">
             {tasks.map((tk) => (
-              <li key={tk.id} className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3">
-                <span className="flex size-7 items-center justify-center rounded-full bg-white/[0.06] text-xs text-zinc-300">{tk.sequence_id}</span>
+              <li key={tk.id} className="flex items-center gap-3 rounded-xl border border-tint/[0.06] p-3">
+                <span className="flex size-7 items-center justify-center rounded-full bg-tint/[0.06] text-xs text-zinc-300">{tk.sequence_id}</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-zinc-100">{t(`schedules.actions.${tk.action}`)}</p>
                   <p className="truncate font-mono text-xs text-zinc-400">{tk.payload}</p>

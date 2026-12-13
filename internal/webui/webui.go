@@ -3,6 +3,7 @@
 package webui
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"io/fs"
@@ -14,9 +15,13 @@ import (
 //go:embed all:dist
 var files embed.FS
 
+// Head returns extra tags for index.html's <head> (the panel's theme), or "".
+type Head func(r *http.Request) string
+
 // Handler serves the single page app. Unknown paths fall back to index.html
-// so client-side routes work on reload.
-func Handler() http.Handler {
+// so client-side routes work on reload. head, when set, adds tags to the
+// page's <head>.
+func Handler(head Head) http.Handler {
 	dist, _ := fs.Sub(files, "dist")
 	if _, err := fs.Stat(dist, "index.html"); err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -26,15 +31,29 @@ func Handler() http.Handler {
 		})
 	}
 	fileServer := http.FileServerFS(dist)
+	index, _ := fs.ReadFile(dist, "index.html")
+	serveIndex := func(w http.ResponseWriter, r *http.Request) {
+		page := index
+		if head != nil {
+			if extra := head(r); extra != "" {
+				page = bytes.Replace(index, []byte("</head>"), []byte(extra+"</head>"), 1)
+			}
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(page)
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-		if name == "" {
-			name = "index.html"
+		if name == "" || name == "index.html" {
+			serveIndex(w, r)
+			return
 		}
 		if _, err := fs.Stat(dist, name); err != nil {
 			// Client-side route: hand it to the SPA.
-			w.Header().Set("Cache-Control", "no-cache")
-			http.ServeFileFS(w, r, dist, "index.html")
+			serveIndex(w, r)
 			return
 		}
 		if strings.HasPrefix(name, "assets/") {

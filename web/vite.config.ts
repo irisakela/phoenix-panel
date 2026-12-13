@@ -26,7 +26,7 @@ export default defineConfig({
   server: {
     // During development the Go backend runs on :8080.
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': { target: 'http://localhost:8080', ws: true },
     },
   },
 })

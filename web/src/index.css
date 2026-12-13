@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* light:… styles apply on the light theme only. */
+@custom-variant light (&:where(.light, .light *));
+
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -14,26 +17,132 @@
   --color-ember-400: #fb923c;
   --color-ember-500: #f97316;
   --color-ember-600: #ea580c;
+
+  /* Strong text (headings): white on dark, near black on light. */
+  --color-fg: #fff;
+  /* Base of the translucent overlays (hover, borders, dividers). */
+  --color-tint: #fff;
+}
+
+/*
+ * Theme. The admin theme editor sets --accent, --grad-from, --grad-to,
+ * --bg-dark and --bg-light (the server writes them into index.html, and
+ * lib/theme.ts updates them live); everything else is derived here.
+ * The light theme remaps the same Tailwind colors, so components need no
+ * light-specific classes. .theme-scope lets the editor's previews carry
+ * their own values.
+ */
+:root {
+  --accent: #f97316;
+  --grad-from: #f43f5e;
+  --grad-to: #facc15;
+  --bg-dark: #0b0b10;
+  --bg-light: #f5f5f7;
+}
+
+:root,
+.theme-scope {
+  --color-ember-500: var(--accent);
+  --color-ember-400: color-mix(in oklab, var(--accent) 72%, white);
+  --color-ember-600: color-mix(in oklab, var(--accent) 85%, black);
+
+  --color-ink-950: color-mix(in oklab, var(--bg-dark) 62%, black);
+  --color-ink-900: var(--bg-dark);
+  --color-ink-850: color-mix(in oklab, var(--bg-dark) 97.5%, white);
+  --color-ink-800: color-mix(in oklab, var(--bg-dark) 95.5%, white);
+  --color-ink-700: color-mix(in oklab, var(--bg-dark) 89%, white);
+  --color-ink-600: color-mix(in oklab, var(--bg-dark) 81%, white);
+
+  --glass-bg: color-mix(in oklab, white 3%, transparent);
+  --glass-shadow: none;
+}
+
+/* Dark is the default; this block matters for a dark preview inside a
+   light page, which would otherwise inherit the light values. */
+.dark {
+  color-scheme: dark;
+  --color-fg: #fff;
+  --color-tint: #fff;
+  --color-zinc-50: oklch(98.5% 0 none);
+  --color-zinc-100: oklch(96.7% 0.001 286.375);
+  --color-zinc-200: oklch(92% 0.004 286.32);
+  --color-zinc-300: oklch(87.1% 0.006 286.286);
+  --color-zinc-400: oklch(70.5% 0.015 286.067);
+  --color-zinc-500: oklch(55.2% 0.016 285.938);
+  --color-zinc-600: oklch(44.2% 0.017 285.786);
+  --color-zinc-700: oklch(37% 0.013 285.805);
+  --color-zinc-800: oklch(27.4% 0.006 286.033);
+  --color-zinc-900: oklch(21% 0.006 285.885);
+  --color-zinc-950: oklch(14.1% 0.005 285.823);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-emerald-400: oklch(76.5% 0.177 163.223);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-rose-300: oklch(81% 0.117 11.638);
+  --color-rose-400: oklch(71.2% 0.194 13.428);
+  --color-red-200: oklch(88.5% 0.062 18.334);
+}
+
+.light {
+  color-scheme: light;
+
+  --color-fg: oklch(14.1% 0.005 285.823);
+  --color-tint: oklch(21% 0.006 285.885);
+
+  /* Accent text must be darker than the accent to read on white. */
+  --color-ember-400: color-mix(in oklab, var(--accent) 78%, black);
+
+  /* The page is the light background; panels and inputs are near white. */
+  --color-ink-950: color-mix(in oklab, var(--bg-light) 96%, black);
+  --color-ink-900: var(--bg-light);
+  --color-ink-850: color-mix(in oklab, var(--bg-light) 40%, white);
+  --color-ink-800: white;
+  --color-ink-700: color-mix(in oklab, var(--bg-light) 92%, black);
+  --color-ink-600: color-mix(in oklab, var(--bg-light) 84%, black);
+
+  /* The zinc text scale flips: zinc-100 (bright on dark) becomes dark. */
+  --color-zinc-50: oklch(14.1% 0.005 285.823);
+  --color-zinc-100: oklch(21% 0.006 285.885);
+  --color-zinc-200: oklch(27.4% 0.006 286.033);
+  --color-zinc-300: oklch(37% 0.013 285.805);
+  --color-zinc-400: oklch(44.2% 0.017 285.786);
+  --color-zinc-500: oklch(52% 0.016 285.938);
+  --color-zinc-600: oklch(66% 0.015 286.067);
+  --color-zinc-700: oklch(87.1% 0.006 286.286);
+  --color-zinc-800: oklch(92% 0.004 286.32);
+  --color-zinc-900: oklch(96.7% 0.001 286.375);
+  --color-zinc-950: oklch(98.5% 0 none);
+
+  /* Status text: the pale tints used on dark become deep tones. */
+  --color-emerald-200: oklch(43.2% 0.095 166.913);
+  --color-emerald-300: oklch(50.8% 0.118 165.612);
+  --color-emerald-400: oklch(59.6% 0.145 163.225);
+  --color-amber-300: oklch(55.5% 0.163 48.998);
+  --color-rose-300: oklch(51.4% 0.222 16.935);
+  --color-rose-400: oklch(58.6% 0.253 17.585);
+  --color-red-200: oklch(50.5% 0.213 27.518);
+
+  --glass-bg: color-mix(in oklab, white 85%, transparent);
+  --glass-shadow: 0 1px 2px oklch(0% 0 0 / 0.05);
 }
 
 @layer base {
-  html {
-    color-scheme: dark;
-  }
   body {
     @apply min-h-screen bg-ink-900 font-sans text-zinc-200 antialiased;
   }
   ::selection {
-    @apply bg-ember-500/40 text-white;
+    @apply bg-ember-500/40 text-fg;
   }
 }
 
 @utility phoenix-gradient {
-  background-image: linear-gradient(135deg, #f43f5e 0%, #f97316 55%, #facc15 100%);
+  background-image: linear-gradient(135deg, var(--grad-from) 0%, var(--accent) 55%, var(--grad-to) 100%);
 }
 
 @utility glass {
-  @apply border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl;
+  @apply border border-tint/[0.06] backdrop-blur-xl;
+  background-color: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
 }
 
 /* Sheets and drawers slide in on phones. */

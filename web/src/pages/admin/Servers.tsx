@@ -41,7 +41,7 @@ export function AdminServers() {
       ) : (
         <Table head={[t('servers.name'), t('servers.identifier'), t('servers.memory'), t('servers.disk'), '']}>
           {list.map((s) => (
-            <tr key={s.id} className="hover:bg-white/[0.02]">
+            <tr key={s.id} className="hover:bg-tint/[0.02]">
               <Td>
                 <Link to={String(s.id)} className="font-medium text-zinc-100 hover:text-ember-400">
                   {s.name}

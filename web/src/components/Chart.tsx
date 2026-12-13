@@ -52,6 +52,8 @@ function timeLabel(t: number, span: number): string {
   const d = new Date(t)
   const lng = i18n.resolvedLanguage
   if (span > 2 * 86400000) return d.toLocaleDateString(lng, { month: 'short', day: 'numeric' })
+  // Short live windows (the console graphs) need seconds to tell ticks apart.
+  if (span < 10 * 60000) return d.toLocaleTimeString(lng, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   return d.toLocaleTimeString(lng, { hour: '2-digit', minute: '2-digit' })
 }
 
@@ -135,7 +137,7 @@ export function Chart({ times, series, from, to, format, minMax = 0, limit, gap,
       <svg width={w} height={height} role="img" aria-label={ariaLabel} className="block overflow-visible">
         {ticks.map((v) => (
           <g key={v}>
-            <line x1={pad.left} x2={w - pad.right} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-white/[0.06]" />
+            <line x1={pad.left} x2={w - pad.right} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-tint/[0.06]" />
             <text x={pad.left - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-zinc-500 text-[10px] tabular-nums">
               {format(v)}
             </text>
@@ -165,7 +167,7 @@ export function Chart({ times, series, from, to, format, minMax = 0, limit, gap,
             <line x1={hx} x2={hx} y1={pad.top} y2={pad.top + ih} stroke="currentColor" className="text-zinc-500" />
             {paths.map((p) => {
               const v = p.values[hover]
-              return v === null ? null : <circle key={p.key} cx={hx} cy={y(v)} r={4} fill={p.color} stroke="#111118" strokeWidth={2} />
+              return v === null ? null : <circle key={p.key} cx={hx} cy={y(v)} r={4} fill={p.color} strokeWidth={2} style={{ stroke: 'var(--color-ink-850)' }} />
             })}
           </g>
         )}
@@ -173,7 +175,7 @@ export function Chart({ times, series, from, to, format, minMax = 0, limit, gap,
       {!hasData && empty && <div className="absolute inset-0 flex items-center justify-center text-xs text-zinc-500">{empty}</div>}
       {hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 z-10 min-w-32 rounded-lg border border-white/10 bg-ink-800/95 px-2.5 py-1.5 text-xs shadow-lg"
+          className="pointer-events-none absolute top-0 z-10 min-w-32 rounded-lg border border-tint/10 bg-ink-800/95 px-2.5 py-1.5 text-xs shadow-lg"
           style={hx > w / 2 ? { right: w - hx + 10 } : { left: hx + 10 }}
         >
           <div className="mb-1 text-[10px] text-zinc-500">{tooltipTime(times[hover])}</div>

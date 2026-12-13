@@ -18,6 +18,7 @@ interface ServerResponse extends Item<Server> {
 export function ServerLayout() {
   const { t } = useTranslation('server')
   const { t: tm } = useTranslation('monitoring')
+  const { t: td } = useTranslation('domains')
   const { id = '' } = useParams()
   const location = useLocation()
   const extRoutes = useExtensionRoutes('server')
@@ -48,6 +49,7 @@ export function ServerLayout() {
     { to: 'users', label: t('tabs.users'), show: can('user.read') },
     { to: 'backups', label: t('tabs.backups'), show: can('backup.read') && server.feature_limits.backups !== 0 },
     { to: 'network', label: t('tabs.network'), show: can('allocation.read') },
+    { to: 'domains', label: td('tabs.server'), show: !!site?.features.domains && can('allocation.read') },
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
     { to: 'version', label: t('tabs.version'), show: !!site?.features.version_switcher && can('startup.read') && isMinecraftJava(server) },
     { to: 'settings', label: t('tabs.settings'), show: true },
@@ -78,12 +80,13 @@ export function ServerLayout() {
             <span className="max-sm:hidden">{t('servers')}</span>
           </Link>
           <span className="text-zinc-600 max-sm:hidden">/</span>
-          <h1 className="min-w-0 truncate text-lg font-semibold text-white md:text-xl">{server.name}</h1>
+          <h1 className="min-w-0 truncate text-lg font-semibold text-fg md:text-xl">{server.name}</h1>
           {server.is_suspended && <Badge tone="red">{t('status.suspended')}</Badge>}
           {server.is_installing && <Badge tone="amber">{t('status.installing')}</Badge>}
           {server.is_transferring && <Badge tone="amber">{t('status.transferring')}</Badge>}
           {server.is_node_under_maintenance && <Badge tone="amber">{t('status.maintenance')}</Badge>}
           <Slot name="server.header" {...slotProps} />
+          {server.description && <p className="line-clamp-2 basis-full text-sm text-zinc-400 max-sm:-mt-1 max-sm:ps-10">{server.description}</p>}
         </div>
         <Slot name="server.tabs.before" {...slotProps} />
         <Tabs items={tabs.filter((x) => x.show).map((x) => ({ ...x, to: x.to ? `/server/${id}/${x.to}` : `/server/${id}` }))} />

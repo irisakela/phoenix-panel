@@ -28,7 +28,7 @@ export function AdminNodes() {
       ) : (
         <Table head={[t('nodes.name'), t('nodes.fqdn'), t('nodes.memory'), t('nodes.disk'), '']}>
           {list.map((n) => (
-            <tr key={n.id} className="hover:bg-white/[0.02]">
+            <tr key={n.id} className="hover:bg-tint/[0.02]">
               <Td>
                 <Link to={String(n.id)} className="font-medium text-zinc-100 hover:text-ember-400">
                   {n.name}

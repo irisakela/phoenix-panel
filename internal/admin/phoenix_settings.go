@@ -6,16 +6,19 @@ import (
 
 	"github.com/sylphiras/phoenix-panel/internal/alerts"
 	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/domains"
+	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/malware"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
 	"github.com/sylphiras/phoenix-panel/internal/stats"
+	"github.com/sylphiras/phoenix-panel/internal/theme"
 )
 
-// Phoenix-only settings (branding, sign-in providers, server splitting and
-// node health), stored in phoenix_settings.
+// Phoenix-only settings (branding and theme, sign-in providers, server
+// splitting and node health), stored in phoenix_settings.
 
 // KeyLogoURL is an optional logo shown instead of the default one.
 const KeyLogoURL = "phoenix:branding:logo_url"
@@ -26,6 +29,8 @@ func boolRule() string { return "sometimes|required|in:true,false" }
 func phoenixRules() api.Rules {
 	rules := api.Rules{
 		{Field: KeyLogoURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: theme.KeyFaviconURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: theme.KeyDefaultMode, Rules: "sometimes|required|in:" + strings.Join(theme.Modes, ",")},
 		{Field: sso.KeyLinkByEmail, Rules: boolRule()},
 		{Field: sso.KeyRegister, Rules: boolRule()},
 		{Field: splits.KeyEnabled, Rules: boolRule()},
@@ -64,6 +69,15 @@ func phoenixRules() api.Rules {
 		{Field: malware.KeyHTTPEnabled, Rules: boolRule()},
 		{Field: malware.KeyHTTPURL, Rules: "sometimes|nullable|string|max:500"},
 		{Field: malware.KeyHTTPKey, Rules: "sometimes|nullable|string|max:500"},
+		{Field: domains.KeyEnabled, Rules: boolRule()},
+		{Field: domains.KeyUserDomains, Rules: boolRule()},
+		{Field: domains.KeyMaxPerServer, Rules: "sometimes|required|integer|between:0,100"},
+		{Field: domains.KeyMaxPerUser, Rules: "sometimes|required|integer|between:0,100"},
+		{Field: domains.KeyPanelAddress, Rules: "sometimes|nullable|string|max:191"},
+		{Field: drive.KeyEnabled, Rules: boolRule()},
+	}
+	for _, k := range theme.ColorKeys {
+		rules = append(rules, api.FieldRules{Field: k, Rules: "sometimes|required|string|regex:/^#[0-9a-fA-F]{6}$/"})
 	}
 	for _, p := range sso.Providers {
 		rules = append(rules,
@@ -117,6 +131,19 @@ func phoenixAttributes() map[string]string {
 		malware.KeyHTTPEnabled:   "Custom scanner",
 		malware.KeyHTTPURL:       "Custom scanner URL",
 		malware.KeyHTTPKey:       "Custom scanner token",
+		domains.KeyEnabled:       "Domain manager",
+		domains.KeyUserDomains:   "Users can connect their own domains",
+		domains.KeyMaxPerServer:  "Domains per server",
+		domains.KeyMaxPerUser:    "Domains per user",
+		domains.KeyPanelAddress:  "Panel address for websites",
+		drive.KeyEnabled:         "Mount as drive",
+		theme.KeyFaviconURL:      "Favicon URL",
+		theme.KeyDefaultMode:     "Default theme",
+		theme.KeyAccent:          "Accent color",
+		theme.KeyGradientFrom:    "Gradient start",
+		theme.KeyGradientTo:      "Gradient end",
+		theme.KeyDarkBG:          "Dark background",
+		theme.KeyLightBG:         "Light background",
 	}
 	for _, p := range sso.Providers {
 		a[sso.Key(p.ID, "enabled")] = p.Name + " sign-in"
@@ -186,8 +213,8 @@ func (h *Handler) updatePhoenixSettings(w http.ResponseWriter, r *http.Request) 
 		if k == malware.KeyHTTPURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
 			return fieldError(k, "The Custom scanner URL must be a full URL.")
 		}
-		if k == KeyLogoURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "/") {
-			return fieldError(k, "The Logo URL must be a full URL or start with /.")
+		if (k == KeyLogoURL || k == theme.KeyFaviconURL) && !theme.ValidURL(s) {
+			return fieldError(k, "The "+phoenixAttributes()[k]+" must be a full URL or start with /.")
 		}
 	}
 	for k, val := range in {

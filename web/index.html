@@ -8,6 +8,22 @@
     <title>Phoenix</title>
   </head>
   <body>
+    <script>
+      // Pick light or dark before the first paint (see src/lib/theme.ts).
+      ;(function () {
+        try {
+          var d = document.documentElement
+          var m = localStorage.getItem('phoenix-theme')
+          if (m !== 'light' && m !== 'dark' && m !== 'system') {
+            var meta = document.querySelector('meta[name="phoenix-default-theme"]')
+            m = (meta && meta.content) || 'dark'
+          }
+          var light = m === 'light' || (m === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
+          d.classList.toggle('light', light)
+          d.classList.toggle('dark', !light)
+        } catch (e) {}
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

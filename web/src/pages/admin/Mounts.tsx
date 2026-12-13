@@ -141,7 +141,7 @@ export function AdminMountView() {
       {items.length === 0 ? (
         <Empty title={t('mounts.none')} />
       ) : (
-        <ul className="divide-y divide-white/[0.06]">
+        <ul className="divide-y divide-tint/[0.06]">
           {items.map((i) => (
             <li key={i.id} className="flex items-center justify-between py-2 text-sm">
               <span>

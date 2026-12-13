@@ -149,7 +149,7 @@ export function NetworkCard({ server, onSaved }: { server: AdminServer; onSaved:
         <Loading />
       ) : (
         <div className="space-y-4">
-          <ul className="divide-y divide-white/[0.06]">
+          <ul className="divide-y divide-tint/[0.06]">
             {mine.map((al) => (
               <li key={al.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span className={mono}>
@@ -282,7 +282,7 @@ export function MountsCard({ server }: { server: AdminServer }) {
       ) : q.data.data.length === 0 ? (
         <Empty title={t('servers.noMounts')} body={t('servers.noMountsHint')} />
       ) : (
-        <ul className="divide-y divide-white/[0.06]">
+        <ul className="divide-y divide-tint/[0.06]">
           {q.data.data.map((m) => (
             <li key={m.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               <span>

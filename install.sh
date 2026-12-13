@@ -779,6 +779,49 @@ if [ "$ACTION" = uninstall ]; then
   exit 0
 fi
 
+# collab_location prints the nginx location for the file editor's live
+# co-editing websocket, which must be passed on as an upgrade.
+collab_location() {
+  printf '%s\n' \
+    '    # Live co-editing in the file editor uses a websocket.' \
+    '    location ~ ^/api/client/servers/[^/]+/files/collab$ {' \
+    "        proxy_pass http://127.0.0.1:$1;" \
+    '        proxy_http_version 1.1;' \
+    '        proxy_set_header Upgrade $http_upgrade;' \
+    '        proxy_set_header Connection "upgrade";' \
+    '        proxy_set_header Host $host;' \
+    '        proxy_set_header X-Real-IP $remote_addr;' \
+    '        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' \
+    '        proxy_set_header X-Forwarded-Proto $scheme;' \
+    '        proxy_read_timeout 1h;' \
+    '    }'
+}
+
+# nginx_add_collab adds that location to a Phoenix nginx site written by an
+# older installer (in every server block that proxies to Phoenix, including
+# the one certbot turned into https), so updates get live co-editing too.
+nginx_add_collab() {
+  command -v nginx >/dev/null || return 0
+  local site port
+  for site in /etc/nginx/sites-available/phoenix.conf /etc/nginx/conf.d/phoenix.conf; do
+    [ -f "$site" ] || continue
+    grep -q 'files/collab' "$site" && continue
+    port=$(grep -o 'proxy_pass http://127\.0\.0\.1:[0-9]*' "$site" | head -n 1 | grep -o '[0-9]*$')
+    [ -n "$port" ] || continue
+    cp -p "$site" "$site.phoenix-backup"
+    BLOCK="$(collab_location "$port")" awk '/^[[:space:]]*location \/ \{/ { print ENVIRON["BLOCK"]; print "" } { print }' \
+      "$site.phoenix-backup" >"$site"
+    if nginx -t >/dev/null 2>&1; then
+      rm -f "$site.phoenix-backup"
+      systemctl reload nginx >/dev/null 2>&1 || true
+      ok "Let live co-editing through nginx ($site)"
+    else
+      mv -f "$site.phoenix-backup" "$site"
+      warn "Could not add the live co-editing websocket to $site; see the README's Live co-editing section"
+    fi
+  done
+}
+
 # ---- Get the binary ----
 
 install_binary() {
@@ -935,6 +978,7 @@ if [ "$ACTION" = repair ]; then
   ok "Rewrote the phoenix service"
   info "Running database migrations"
   phx migrate
+  nginx_add_collab
   if command -v nginx >/dev/null && ls /etc/nginx/sites-enabled/phoenix.conf /etc/nginx/conf.d/phoenix.conf >/dev/null 2>&1; then
     if nginx -t >/dev/null 2>&1; then
       systemctl enable --now nginx >/dev/null 2>&1 || true
@@ -968,6 +1012,7 @@ if [ -n "$HAD_BINARY" ] && [ -f "$ENV_FILE" ] && [ -z "$MODE" ]; then
   install_binary
   chown root:"$RUN_USER" "$ENV_FILE" 2>/dev/null || true
   phx migrate
+  nginx_add_collab
   systemctl restart "$SERVICE"
   ok "Phoenix updated and restarted"
   [ "$DEMO" = yes ] && setup_demo
@@ -1198,6 +1243,8 @@ server {
     listen 80;
     server_name $DOMAIN;
     client_max_body_size 100m;
+
+$(collab_location "$PORT")
 
     location / {
         proxy_pass http://127.0.0.1:$PORT;

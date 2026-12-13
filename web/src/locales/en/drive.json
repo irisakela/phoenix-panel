@@ -1,0 +1,48 @@
+{
+  "button": "Mount as drive",
+  "title": "Mount as drive",
+  "intro": "Open this server's files as a drive on your computer, and work on them with any app. Changes are saved straight to the server and show up in the activity log.",
+  "address": "Address",
+  "username": "Username",
+  "password": "Password",
+  "passwordHint": "A drive password made below. Your panel password does not work here.",
+  "passwords": "Drive passwords",
+  "created": "Drive password \"{{name}}\" created. Copy it now:",
+  "createdHint": "It is shown only once. If you lose it, revoke it and make a new one.",
+  "createdAt": "Created {{when}}",
+  "lastUsed": "last used {{when}} from {{ip}}",
+  "neverUsed": "never used",
+  "revoke": "Revoke",
+  "revokeTitle": "Revoke drive password",
+  "revokeBody": "Revoke \"{{name}}\"? Any computer that uses it loses access to the drive.",
+  "newName": "Name for a new password",
+  "defaultName": "My computer",
+  "create": "Create password",
+  "full": "You have {{count}} drive passwords for this server, the most allowed. Revoke one to make another.",
+  "os": {
+    "windows": "Windows",
+    "mac": "macOS",
+    "linux": "Linux"
+  },
+  "windows": {
+    "step1": "Open File Explorer, right-click <b>This PC</b> and choose <b>Map network drive…</b>",
+    "step2": "Pick a drive letter and paste the address into <b>Folder</b>.",
+    "step3": "Tick <b>Connect using different credentials</b>, then choose <b>Finish</b>.",
+    "step4": "Sign in with your username and a drive password. The server shows up as a drive under This PC.",
+    "http": "This panel is not using HTTPS. Windows only sends passwords to WebDAV drives over HTTPS, so ask your administrator to enable HTTPS.",
+    "sizeLimit": "Windows copies files of up to 50 MB from network drives by default. For bigger files, raise FileSizeLimitInBytes in the WebClient registry settings, or use SFTP."
+  },
+  "mac": {
+    "step1": "In Finder, choose <b>Go</b>, then <b>Connect to Server…</b> (⌘K).",
+    "step2": "Paste the address and click Connect.",
+    "step3": "Choose <b>Registered User</b> and sign in with your username and a drive password.",
+    "step4": "The server shows up under Locations in Finder's sidebar."
+  },
+  "linux": {
+    "gnome": "In Files (GNOME), open <b>Other Locations</b> and use <b>Connect to Server</b> at the bottom.",
+    "gnomeAddress": "Enter this address, then sign in with your username and a drive password:",
+    "kde": "In Dolphin (KDE), type this in the address bar:",
+    "terminal": "Or mount it from a terminal with davfs2:"
+  },
+  "footer": "The drive follows your permissions on this server, just like the file manager. Very large files and folders are faster over SFTP."
+}

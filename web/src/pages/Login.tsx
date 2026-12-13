@@ -106,16 +106,16 @@ export function Login() {
             <a
               key={p.id}
               href={`/auth/sso/${p.id}`}
-              className="flex items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-white/[0.08]"
+              className="flex items-center justify-center gap-2.5 rounded-xl border border-tint/10 bg-tint/[0.04] px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-tint/[0.08]"
             >
               <SsoIcon provider={p.id} />
               {t('sso.continueWith', { provider: p.name })}
             </a>
           ))}
           <div className="mt-2 flex items-center gap-3 text-xs text-zinc-500">
-            <span className="h-px flex-1 bg-white/10" />
+            <span className="h-px flex-1 bg-tint/10" />
             {t('sso.or')}
-            <span className="h-px flex-1 bg-white/10" />
+            <span className="h-px flex-1 bg-tint/10" />
           </div>
         </div>
       )}

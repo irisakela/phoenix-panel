@@ -70,5 +70,9 @@
     "linkedDone": "{{provider}} is now linked to your account.",
     "unlinkTitle": "Unlink {{provider}}?",
     "unlinkBody": "You will no longer be able to sign in with {{provider}} until you link it again."
+  },
+  "appearance": {
+    "title": "Appearance",
+    "hint": "Choose a light or dark theme, or follow your device's setting. The choice is saved on this device."
   }
 }

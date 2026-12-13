@@ -10,7 +10,7 @@ function Stat({ label, url, to }: { label: string; url: string; to: string }) {
   return (
     <Link to={to} className="glass block rounded-2xl p-5 transition hover:border-ember-500/40">
       <p className="text-xs tracking-wide text-zinc-500 uppercase">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-white tabular-nums">{q.data?.meta?.pagination?.total ?? '–'}</p>
+      <p className="mt-2 text-2xl font-semibold text-fg tabular-nums">{q.data?.meta?.pagination?.total ?? '–'}</p>
     </Link>
   )
 }

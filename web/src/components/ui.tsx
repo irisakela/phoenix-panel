@@ -15,14 +15,14 @@ import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useIsMobile, useScrollLock } from '../lib/mobile'
 
 export const inputCls =
-  'w-full rounded-xl border border-white/10 bg-ink-800 px-3.5 py-2 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-ember-500 disabled:opacity-60 max-md:py-2.5 max-md:text-base'
+  'w-full rounded-xl border border-tint/10 bg-ink-800 px-3.5 py-2 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-ember-500 disabled:opacity-60 max-md:py-2.5 max-md:text-base'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
 const variants: Record<Variant, string> = {
   primary: 'phoenix-gradient text-white shadow-lg shadow-ember-500/20 hover:brightness-110',
-  secondary: 'border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]',
+  secondary: 'border border-tint/10 bg-tint/[0.04] text-zinc-200 hover:bg-tint/[0.08]',
   danger: 'border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20',
-  ghost: 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100',
+  ghost: 'text-zinc-400 hover:bg-tint/[0.05] hover:text-zinc-100',
 }
 
 export function Button({
@@ -142,19 +142,19 @@ export function Card({
   return (
     <section className={`glass rounded-2xl ${className}`}>
       {(title || actions) && (
-        <header className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${hidden ? '' : 'border-b border-white/[0.06]'}`}>
+        <header className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${hidden ? '' : 'border-b border-tint/[0.06]'}`}>
           {canFold ? (
             <button
               type="button"
               aria-expanded={!folded}
               onClick={() => setFolded((f) => !f)}
-              className="-my-2 flex min-h-11 flex-1 items-center justify-between gap-3 text-start text-sm font-medium text-white"
+              className="-my-2 flex min-h-11 flex-1 items-center justify-between gap-3 text-start text-sm font-medium text-fg"
             >
               {title}
               <Chevron open={!folded} />
             </button>
           ) : (
-            <h2 className="text-sm font-medium text-white">{title}</h2>
+            <h2 className="text-sm font-medium text-fg">{title}</h2>
           )}
           {actions && !hidden && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">{actions}</div>}
         </header>
@@ -168,7 +168,7 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="truncate text-2xl font-semibold text-white">{title}</h1>
+        <h1 className="truncate text-2xl font-semibold text-fg">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{actions}</div>}
@@ -190,7 +190,7 @@ export function Empty({ title, body, action }: { title: string; body?: string; a
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
       <div className="phoenix-gradient size-10 rounded-2xl opacity-70" />
-      <h3 className="mt-4 font-medium text-white">{title}</h3>
+      <h3 className="mt-4 font-medium text-fg">{title}</h3>
       {body && <p className="mt-1 max-w-sm text-sm text-zinc-400">{body}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -199,7 +199,7 @@ export function Empty({ title, body, action }: { title: string; body?: string; a
 
 export function Badge({ tone = 'zinc', children }: { tone?: 'zinc' | 'green' | 'amber' | 'red' | 'ember'; children: ReactNode }) {
   const tones = {
-    zinc: 'bg-white/[0.06] text-zinc-300',
+    zinc: 'bg-tint/[0.06] text-zinc-300',
     green: 'bg-emerald-500/15 text-emerald-300',
     amber: 'bg-amber-500/15 text-amber-300',
     red: 'bg-rose-500/15 text-rose-300',
@@ -243,7 +243,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     <div className="-mx-5 -my-5 overflow-x-auto">
       <table ref={ref} className="responsive-table w-full text-sm">
         <thead>
-          <tr className="border-b border-white/[0.06] text-start text-xs tracking-wide text-zinc-500 uppercase">
+          <tr className="border-b border-tint/[0.06] text-start text-xs tracking-wide text-zinc-500 uppercase">
             {head.map((h, i) => (
               <th key={i} className="px-5 py-3 text-start font-medium">
                 {h}
@@ -251,7 +251,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/[0.04]">{children}</tbody>
+        <tbody className="divide-y divide-tint/[0.04]">{children}</tbody>
       </table>
     </div>
   )
@@ -280,12 +280,12 @@ export function Modal({ open, title, onClose, children, wide }: { open: boolean;
         role="dialog"
         aria-modal
         aria-label={title}
-        className={`sheet-in flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-white/10 bg-ink-850 shadow-2xl md:max-h-none md:animate-none md:rounded-2xl ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`}
+        className={`sheet-in flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-tint/10 bg-ink-850 shadow-2xl md:max-h-none md:animate-none md:rounded-2xl ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/15 md:hidden" aria-hidden />
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3.5 max-md:py-2">
-          <h2 className="min-w-0 truncate font-medium text-white">{title}</h2>
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-tint/15 md:hidden" aria-hidden />
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-tint/[0.06] px-5 py-3.5 max-md:py-2">
+          <h2 className="min-w-0 truncate font-medium text-fg">{title}</h2>
           <CloseButton onClick={onClose} />
         </header>
         <div className="overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:overflow-visible">{children}</div>
@@ -300,7 +300,7 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="-me-2 flex size-10 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-white/[0.05] hover:text-zinc-200"
+      className="-me-2 flex size-10 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-tint/[0.05] hover:text-zinc-200"
       onClick={onClick}
       aria-label={t('ui.close')}
     >
@@ -409,18 +409,40 @@ function MobileTabs({ items }: { items: TabItem[] }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
+  const strip = useRef<HTMLDivElement>(null)
+  // Keep the current section's tab in view, as the strip scrolls sideways.
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (el && strip.current) strip.current.scrollLeft = el.offsetLeft - strip.current.clientWidth / 2 + el.offsetWidth / 2
+  }, [current?.to])
   return (
-    <div className="mb-3 md:hidden">
+    // Phones get Pterodactyl's sideways-scrolling row of section tabs, plus a
+    // button that opens every section in a sheet.
+    <div className="-mx-4 mb-3 flex items-stretch border-b border-tint/[0.06] md:hidden">
+      <div ref={strip} className="flex min-w-0 flex-1 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {items.map((i) => (
+          <NavLink
+            key={i.to}
+            to={i.to}
+            end={i.end}
+            aria-current={i === current ? 'page' : undefined}
+            className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm whitespace-nowrap transition-colors ${
+              i === current ? 'border-ember-500 font-medium text-fg' : 'border-transparent text-zinc-400 active:text-zinc-200'
+            }`}
+          >
+            {i.label}
+          </NavLink>
+        ))}
+      </div>
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${t('nav.sections')}: ${current?.label ?? items[0]?.label ?? ''}`}
         onClick={() => setOpen(true)}
-        className="glass flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-4 text-start"
+        className="flex w-12 shrink-0 items-center justify-center border-s border-tint/[0.06] text-zinc-400 active:text-fg"
       >
-        <span className="min-w-0 truncate text-sm font-medium text-white">{current?.label ?? items[0]?.label}</span>
-        <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-zinc-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
         </svg>
       </button>
@@ -431,12 +453,12 @@ function MobileTabs({ items }: { items: TabItem[] }) {
               role="dialog"
               aria-modal
               aria-label={t('nav.sections')}
-              className="sheet-in max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-850 px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+              className="sheet-in max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-tint/10 bg-ink-850 px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mx-auto h-1 w-10 rounded-full bg-white/15" aria-hidden />
+              <div className="mx-auto h-1 w-10 rounded-full bg-tint/15" aria-hidden />
               <div className="flex items-center justify-between py-2">
-                <h2 className="font-medium text-white">{t('nav.sections')}</h2>
+                <h2 className="font-medium text-fg">{t('nav.sections')}</h2>
                 <CloseButton onClick={() => setOpen(false)} />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -449,7 +471,7 @@ function MobileTabs({ items }: { items: TabItem[] }) {
                       onClick={() => (setOpen(false), navigate(i.to))}
                       aria-current={active ? 'page' : undefined}
                       className={`min-h-12 rounded-xl border px-3 text-start text-sm transition-colors ${
-                        active ? 'border-ember-500/60 bg-ember-500/10 text-white' : 'border-white/[0.06] bg-white/[0.03] text-zinc-300 active:bg-white/[0.08]'
+                        active ? 'border-ember-500/60 bg-ember-500/10 text-fg' : 'border-tint/[0.06] bg-tint/[0.03] text-zinc-300 active:bg-tint/[0.08]'
                       }`}
                     >
                       {i.label}
@@ -467,7 +489,7 @@ function MobileTabs({ items }: { items: TabItem[] }) {
 
 function DesktopTabs({ items }: { items: TabItem[] }) {
   return (
-    <nav className="mb-6 hidden gap-1 overflow-x-auto border-b border-white/[0.06] md:flex">
+    <nav className="mb-6 hidden gap-1 overflow-x-auto border-b border-tint/[0.06] md:flex">
       {items.map((i) => (
         <NavLink
           key={i.to}
@@ -475,7 +497,7 @@ function DesktopTabs({ items }: { items: TabItem[] }) {
           end={i.end}
           className={({ isActive }) =>
             `-mb-px border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors ${
-              isActive ? 'border-ember-500 text-white' : 'border-transparent text-zinc-400 hover:text-zinc-200'
+              isActive ? 'border-ember-500 text-fg' : 'border-transparent text-zinc-400 hover:text-zinc-200'
             }`
           }
         >
@@ -509,7 +531,7 @@ export function Copyable({ value }: { value: string }) {
       type="button"
       title={value}
       onClick={() => void navigator.clipboard?.writeText(value).then(() => (setDone(true), setTimeout(() => setDone(false), 1200)))}
-      className="font-mono text-xs text-zinc-300 hover:text-white"
+      className="font-mono text-xs text-zinc-300 hover:text-fg"
     >
       {done ? '✓' : value}
     </button>
@@ -524,7 +546,7 @@ export function Meter({ value, max, label }: { value: number; max: number; label
         <span>{label}</span>
         <span className="tabular-nums">{max > 0 ? `${pct.toFixed(0)}%` : ''}</span>
       </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-tint/[0.06]">
         <div className={`h-full rounded-full ${pct > 90 ? 'bg-rose-500' : 'phoenix-gradient'}`} style={{ width: `${max > 0 ? pct : 0}%` }} />
       </div>
     </div>

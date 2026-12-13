@@ -170,7 +170,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	scheme := "http"
 
 	if cfg.TLS.Enabled() {
-		tlsConfig, plain, err := builtinTLS(cfg, log)
+		tlsConfig, plain, err := builtinTLS(cfg, log, app)
 		if err != nil {
 			return err
 		}

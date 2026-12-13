@@ -3,7 +3,9 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { HealthBadge } from './HealthBadge'
 import { LanguageSwitcher } from './LanguageSwitcher'
+import { ThemeSwitcher } from './ThemeSwitcher'
 import { Logo } from './Logo'
+import { Footer } from './Footer'
 import { logout } from '../lib/auth'
 import { UserProvider, useUser } from '../lib/user'
 import { useSite } from '../lib/site'
@@ -15,8 +17,8 @@ import { extensionPath, useExtensionRoutes } from '../extensions/registry'
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors max-md:min-h-11 max-md:text-[0.9375rem] ${
     isActive
-      ? 'bg-white/[0.06] text-white shadow-[inset_2px_0_0] shadow-ember-500'
-      : 'text-zinc-400 hover:bg-white/[0.03] hover:text-zinc-200'
+      ? 'bg-tint/[0.06] text-fg shadow-[inset_2px_0_0] shadow-ember-500'
+      : 'text-zinc-400 hover:bg-tint/[0.03] hover:text-zinc-200'
   }`
 
 const icons = {
@@ -78,10 +80,13 @@ function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: (
           </div>
         )}
         <HealthBadge />
-        <LanguageSwitcher />
+        <div className="flex flex-wrap items-center gap-2">
+          <ThemeSwitcher />
+          <LanguageSwitcher />
+        </div>
         <button
           type="button"
-          className="rounded-xl px-3 py-2 text-start text-sm text-zinc-400 max-md:min-h-11 transition-colors hover:bg-white/[0.03] hover:text-zinc-200"
+          className="rounded-xl px-3 py-2 text-start text-sm text-zinc-400 max-md:min-h-11 transition-colors hover:bg-tint/[0.03] hover:text-zinc-200"
           onClick={() => void logout().finally(() => window.location.assign('/auth/login'))}
         >
           {t('nav.signOut')}
@@ -110,7 +115,7 @@ function BottomNav({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean
   return (
     <nav
       aria-label={t('nav.menu')}
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-white/[0.06] bg-ink-950/90 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-tint/[0.06] bg-ink-950/90 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
       <NavLink to="/" end className={tabClass}>
         <Icon d={icons.dashboard} className="size-5" />
@@ -154,7 +159,7 @@ export function Layout() {
   return (
     <UserProvider>
       <div className="flex min-h-screen">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e border-white/[0.06] bg-ink-950/60 p-4 md:flex">
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e border-tint/[0.06] bg-ink-950/60 p-4 md:flex">
           <Sidebar />
         </aside>
         {/* Phone drawer: always rendered so it can slide in and out. */}
@@ -168,7 +173,7 @@ export function Layout() {
             role="dialog"
             aria-modal
             aria-label={t('nav.menu')}
-            className={`flex h-full w-[min(18rem,85vw)] flex-col overflow-y-auto border-e border-white/[0.06] bg-ink-950 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-200 ease-out rtl:ms-auto ${
+            className={`flex h-full w-[min(18rem,85vw)] flex-col overflow-y-auto border-e border-tint/[0.06] bg-ink-950 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-200 ease-out rtl:ms-auto ${
               open ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'
             }`}
             onClick={(e) => e.stopPropagation()}
@@ -178,7 +183,7 @@ export function Layout() {
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <DemoBanner />
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-ink-900/85 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:hidden">
+          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-tint/[0.06] bg-ink-900/85 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:hidden">
             <div className="py-2.5 ps-1">
               <Logo size={28} />
             </div>
@@ -186,7 +191,7 @@ export function Layout() {
               type="button"
               aria-label={t('nav.menu')}
               aria-expanded={open}
-              className="flex size-11 items-center justify-center rounded-xl text-zinc-300 transition-colors hover:bg-white/[0.05] active:bg-white/[0.08]"
+              className="flex size-11 items-center justify-center rounded-xl text-zinc-300 transition-colors hover:bg-tint/[0.05] active:bg-tint/[0.08]"
               onClick={() => setOpen(true)}
             >
               <Icon d={icons.menu} className="size-6" />
@@ -194,12 +199,14 @@ export function Layout() {
           </header>
           <main
             key={location.pathname.split('/').slice(0, 3).join('/')}
-            className="flex-1 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-10 md:py-8"
+            className="flex-1 px-4 pt-4 pb-4 md:px-10 md:py-8"
           >
             <Suspense fallback={<Loading />}>
               <Outlet />
             </Suspense>
           </main>
+          {/* On phones the footer clears the bottom bar. */}
+          <Footer className="border-t border-tint/[0.06] max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]" />
         </div>
       </div>
       <BottomNav onMenu={() => setOpen((o) => !o)} menuOpen={open} />

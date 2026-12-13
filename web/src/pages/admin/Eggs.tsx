@@ -87,7 +87,7 @@ function EggEditor({ id }: { id: number }) {
         name={d.egg.name}
         actions={
           <div className="flex gap-2">
-            <a href={`${url}/export`} download className="rounded-xl px-2.5 py-1 text-xs font-medium text-zinc-300 ring-1 ring-white/10 hover:bg-white/5">
+            <a href={`${url}/export`} download className="rounded-xl px-2.5 py-1 text-xs font-medium text-zinc-300 ring-1 ring-tint/10 hover:bg-tint/5">
               {t('eggs.export')}
             </a>
             <Button size="sm" onClick={() => setUpdating(true)}>
@@ -102,7 +102,7 @@ function EggEditor({ id }: { id: number }) {
           </div>
         }
       />
-      <div className="flex gap-1 border-b border-white/[0.06]">
+      <div className="flex gap-1 border-b border-tint/[0.06]">
         {tabs.map(([k, label]) => (
           <button
             key={k}

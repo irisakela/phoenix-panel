@@ -26,6 +26,8 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
 	"github.com/sylphiras/phoenix-panel/internal/demo"
+	"github.com/sylphiras/phoenix-panel/internal/domains"
+	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/extensions"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
@@ -42,6 +44,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
 	"github.com/sylphiras/phoenix-panel/internal/stats"
+	"github.com/sylphiras/phoenix-panel/internal/theme"
 	"github.com/sylphiras/phoenix-panel/internal/users"
 	"github.com/sylphiras/phoenix-panel/internal/version"
 	"github.com/sylphiras/phoenix-panel/internal/webauth"
@@ -71,6 +74,8 @@ type Server struct {
 	alerts     *alerts.Service
 	versions   *mcversions.Service
 	malware    *malware.Scanner
+	domains    *domains.Service
+	drive      *drive.Service
 	sso        *sso.Handler
 	exts       *extensions.Handler
 }
@@ -125,6 +130,8 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.versions = &mcversions.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,
 		Catalog: &mcversions.Catalog{BaseURL: func(ctx context.Context) string { return s.settings.Get(ctx, mcversions.KeyCatalogURL) }}}
 	s.malware = &malware.Scanner{Settings: s.settings, Enc: enc, Log: log}
+	s.domains = &domains.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, HTTPS: cfg.TLS.ACME}
+	s.drive = &drive.Service{DB: db, Settings: s.settings, Wings: s.wings, Activity: s.activity, Log: log, AppURL: cfg.AppURL, Malware: s.malware}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
@@ -146,6 +153,9 @@ func (s *Server) Background(ctx context.Context) {
 	}
 	if s.stats != nil {
 		go s.stats.Loop(ctx)
+	}
+	if s.domains != nil {
+		go s.domains.Loop(ctx)
 	}
 	if s.sessions == nil {
 		return
@@ -208,6 +218,50 @@ func (s *Server) rateLimiter(limit int) *api.RateLimiter {
 //	/api/phoenix/*      Phoenix-only endpoints
 //	/*                  The web UI
 func (s *Server) Routes() http.Handler {
+	return s.Sites(s.davRoutes(s.routes()))
+}
+
+// davRoutes serves the WebDAV drives at /dav/ ahead of the other routes,
+// without their sessions, CSRF checks and compression.
+func (s *Server) davRoutes(next http.Handler) http.Handler {
+	if s.drive == nil {
+		return next
+	}
+	dav := middleware.RequestID(middleware.RealIP(middleware.Recoverer(securityHeaders(s.drive))))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == drive.Prefix || strings.HasPrefix(r.URL.Path, drive.Prefix+"/") {
+			dav.ServeHTTP(w, r)
+			return
+		}
+		// Windows asks the site root whether it speaks WebDAV before it
+		// opens a drive. Browsers' CORS checks carry an Origin header.
+		if r.Method == http.MethodOptions && r.URL.Path == "/" && r.Header.Get("Origin") == "" && s.drive.Enabled(r.Context()) {
+			drive.WriteOptions(w)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Sites serves the websites users link to their servers (by host name)
+// and hands every other request to next.
+func (s *Server) Sites(next http.Handler) http.Handler {
+	if s.domains == nil {
+		return next
+	}
+	return s.domains.Sites(next)
+}
+
+// HTTPSHost reports whether the built-in HTTPS may get a certificate for
+// host besides the panel's own: a website with HTTPS turned on.
+func (s *Server) HTTPSHost(ctx context.Context, host string) error {
+	if s.domains == nil {
+		return fmt.Errorf("unknown host %q", host)
+	}
+	return s.domains.HTTPSHost(ctx, host)
+}
+
+func (s *Server) routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
@@ -239,6 +293,7 @@ func (s *Server) Routes() http.Handler {
 					r.Route("/alerts/webhooks", func(r chi.Router) {
 						s.alerts.Routes(r, func(*http.Request) (*uint32, error) { return nil, nil })
 					})
+					r.Route("/domains", s.domains.AdminRoutes)
 				})
 				r.Group(func(r chi.Router) {
 					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter(s.cfg.ClientRateLimit).Middleware)
@@ -265,7 +320,7 @@ func (s *Server) Routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Malware: s.malware, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Malware: s.malware, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
@@ -293,10 +348,10 @@ func (s *Server) Routes() http.Handler {
 	})
 
 	if s.sessions == nil {
-		r.Handle("/*", webui.Handler())
+		r.Handle("/*", webui.Handler(s.themeHead))
 		return r
 	}
-	index := webui.Handler()
+	index := webui.Handler(s.themeHead)
 	if s.exts != nil {
 		r.Get("/extensions/{identifier}/*", s.exts.Assets)
 	}
@@ -386,6 +441,11 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, status)
 }
 
+// staticDefaults reads only the built-in defaults (no database).
+type staticDefaults struct{}
+
+func (staticDefaults) Get(_ context.Context, k string) string { return theme.Defaults[k] }
+
 func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 	type recaptcha struct {
 		Enabled bool   `json:"enabled"`
@@ -406,18 +466,22 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		Graphs          bool `json:"graphs"`
 		ServerAlerts    bool `json:"server_alerts"`
 		VersionSwitcher bool `json:"version_switcher"`
+		Domains         bool `json:"domains"`
+		UserDomains     bool `json:"user_domains"`
+		Drive           bool `json:"drive"`
 	}
 	out := struct {
-		Name          string     `json:"name"`
-		LogoURL       string     `json:"logo_url"`
-		Version       string     `json:"version"`
-		DefaultLocale string     `json:"default_locale"`
-		Recaptcha     recaptcha  `json:"recaptcha"`
-		SSO           []provider `json:"sso"`
-		Features      features   `json:"features"`
+		Name          string      `json:"name"`
+		LogoURL       string      `json:"logo_url"`
+		Theme         theme.Theme `json:"theme"`
+		Version       string      `json:"version"`
+		DefaultLocale string      `json:"default_locale"`
+		Recaptcha     recaptcha   `json:"recaptcha"`
+		SSO           []provider  `json:"sso"`
+		Features      features    `json:"features"`
 		// Demo holds the public demo account's sign-in details, or null.
 		Demo *demoAccount `json:"demo"`
-	}{Name: s.cfg.AppName, Version: version.Version, DefaultLocale: s.cfg.Locale, SSO: []provider{}}
+	}{Name: s.cfg.AppName, Version: version.Version, DefaultLocale: s.cfg.Locale, SSO: []provider{}, Theme: theme.Load(r.Context(), staticDefaults{})}
 	if demo.Enabled() {
 		out.Demo = &demoAccount{Username: s.cfg.Demo.Username, Password: s.cfg.Demo.Password}
 	}
@@ -425,6 +489,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		out.Name = s.settings.Get(ctx, "app:name")
 		out.LogoURL = s.settings.Get(ctx, admin.KeyLogoURL)
+		out.Theme = theme.Load(ctx, s.settings)
 		out.DefaultLocale = s.settings.Get(ctx, "app:locale")
 		out.Recaptcha = recaptcha{s.settings.Bool(ctx, "recaptcha:enabled"), s.settings.Get(ctx, "recaptcha:website_key")}
 		out.Features = features{
@@ -434,6 +499,9 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 			Graphs:          s.settings.Bool(ctx, stats.KeyEnabled),
 			ServerAlerts:    s.settings.Bool(ctx, alerts.KeyEnabled) && s.settings.Bool(ctx, alerts.KeyServerWebhooks),
 			VersionSwitcher: s.settings.Bool(ctx, mcversions.KeyEnabled),
+			Domains:         s.settings.Bool(ctx, domains.KeyEnabled),
+			UserDomains:     s.settings.Bool(ctx, domains.KeyEnabled) && s.settings.Bool(ctx, domains.KeyUserDomains),
+			Drive:           s.settings.Bool(ctx, drive.KeyEnabled),
 		}
 		if s.sso != nil {
 			for _, p := range s.sso.Enabled(ctx) {
@@ -442,6 +510,15 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// themeHead adds the panel's theme to every page so it paints with the
+// right colors before the app loads.
+func (s *Server) themeHead(r *http.Request) string {
+	if s.settings == nil {
+		return ""
+	}
+	return theme.Load(r.Context(), s.settings).Head()
 }
 
 func (s *Server) requestLogger(next http.Handler) http.Handler {

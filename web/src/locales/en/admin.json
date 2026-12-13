@@ -364,17 +364,62 @@
     "testSent": "Test e-mail sent to your address.",
     "sections": {
       "general": "General",
+      "appearance": "Appearance",
       "sso": "Sign-in providers",
       "splitting": "Server splitting",
       "nodes": "Node health",
       "versions": "Version switcher",
-      "malware": "Malware scanning"
+      "malware": "Malware scanning",
+      "drive": "Mount as drive"
     },
-    "branding": {
-      "title": "Branding",
-      "hint": "The panel name is set above. You can also replace the logo.",
+    "appearance": {
+      "presets": "Presets",
+      "preset": {
+        "phoenix": "Phoenix",
+        "ocean": "Ocean",
+        "forest": "Forest",
+        "amethyst": "Amethyst",
+        "crimson": "Crimson",
+        "graphite": "Graphite"
+      },
+      "colors": "Colors",
+      "colorsHint": "The accent colors buttons, links and highlights. The gradient runs from its start color through the accent to its end color, on the logo text and main buttons. Lighter shades are worked out for you.",
+      "color": {
+        "accent": "Accent",
+        "gradient_from": "Gradient start",
+        "gradient_to": "Gradient end",
+        "dark_bg": "Dark background",
+        "light_bg": "Light background"
+      },
+      "colorHint": {
+        "accent": "Buttons, links and active items.",
+        "gradient_from": "Left end of the gradient.",
+        "gradient_to": "Right end of the gradient.",
+        "dark_bg": "Page background in the dark theme.",
+        "light_bg": "Page background in the light theme."
+      },
+      "mode": "Default theme",
+      "modeHint": "What people see until they pick a theme themselves, from the menu or their account page. System follows each device's light or dark setting.",
+      "branding": "Logo and favicon",
+      "brandingHint": "The panel name is set under General. Images can be a full URL or a path on the panel such as /logo.svg. Leave empty for the Phoenix defaults.",
       "logo": "Logo URL",
-      "logoHint": "A square image (SVG or PNG), as a full URL or a path such as /logo.svg. Leave empty for the default logo."
+      "logoHint": "A square image (SVG or PNG), shown next to the panel name.",
+      "favicon": "Favicon URL",
+      "faviconHint": "The icon in the browser tab. A square PNG, SVG or ICO.",
+      "preview": "Live preview",
+      "unsaved": "Unsaved changes",
+      "sample": {
+        "title": "Your servers",
+        "server": "Survival SMP",
+        "address": "play.example.com:25565",
+        "memory": "Memory",
+        "primary": "Start",
+        "secondary": "Restart",
+        "link": "View console"
+      },
+      "reset": "Reset to defaults",
+      "discard": "Discard changes",
+      "saved": "Theme saved. Everyone sees it on their next page load."
     },
     "sso": {
       "title": "Sign in with Discord, Google or GitHub",
@@ -450,6 +495,12 @@
       "test": "Run test",
       "testHint": "Scans the harmless EICAR test file with each enabled engine, using the saved settings. Save first.",
       "noEngines": "No engine is enabled and configured."
+    },
+    "drive": {
+      "title": "Mount as drive",
+      "hint": "Lets users open a server's files as a network drive on Windows, macOS and Linux. The panel serves the files over WebDAV at /dav/ and passes reads and writes to Wings, like the file manager. Users sign in with drive passwords they make per server, never their panel password.",
+      "enabled": "Allow mounting servers as a drive",
+      "note": "Users need the SFTP permission on a server to mount it, and their file permissions apply to everything they do. Windows only connects over HTTPS. Turning this off stops all drives straight away; existing drive passwords are kept for when it is turned back on."
     }
   },
   "extensions": {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"log/slog"
@@ -21,7 +22,11 @@ import (
 // configuration for the main server and, when PHOENIX_HTTP_LISTEN is set, the
 // handler for the plain HTTP server: it answers Let's Encrypt HTTP-01
 // challenges and redirects everything else to HTTPS.
-func builtinTLS(cfg *config.Config, log *slog.Logger) (*tls.Config, http.Handler, error) {
+//
+// sites serves the websites users link to their servers: Let's Encrypt
+// certificates are also fetched for those with HTTPS turned on, and the
+// plain HTTP server passes requests for the others on.
+func builtinTLS(cfg *config.Config, log *slog.Logger, sites siteHosts) (*tls.Config, http.Handler, error) {
 	t := cfg.TLS
 	if t.ACME {
 		u, err := url.Parse(cfg.AppURL)
@@ -38,7 +43,12 @@ func builtinTLS(cfg *config.Config, log *slog.Logger) (*tls.Config, http.Handler
 		m := &autocert.Manager{
 			Prompt:     autocert.AcceptTOS,
 			Cache:      autocert.DirCache(t.ACMECacheDir),
-			HostPolicy: autocert.HostWhitelist(host),
+			HostPolicy: func(ctx context.Context, h string) error {
+				if h == host {
+					return nil
+				}
+				return sites.HTTPSHost(ctx, h)
+			},
 			Email:      t.ACMEEmail,
 		}
 		if t.ACMEDirectory != "" {
@@ -49,7 +59,7 @@ func builtinTLS(cfg *config.Config, log *slog.Logger) (*tls.Config, http.Handler
 			log.Warn("Let's Encrypt can only verify the domain through port 80 or 443: set PHOENIX_HTTP_LISTEN=:80 or listen on :443")
 		}
 		log.Info("HTTPS with Let's Encrypt", "domain", host, "certificates", t.ACMECacheDir)
-		return m.TLSConfig(), m.HTTPHandler(nil), nil
+		return m.TLSConfig(), m.HTTPHandler(sites.Sites(http.HandlerFunc(redirectToHTTPS))), nil
 	}
 
 	r := &certReloader{cert: t.CertFile, key: t.KeyFile}
@@ -61,7 +71,13 @@ func builtinTLS(cfg *config.Config, log *slog.Logger) (*tls.Config, http.Handler
 		MinVersion:     tls.VersionTLS12,
 		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return r.get() },
 	}
-	return tc, http.HandlerFunc(redirectToHTTPS), nil
+	return tc, sites.Sites(http.HandlerFunc(redirectToHTTPS)), nil
+}
+
+// siteHosts is the part of the server that serves users' websites.
+type siteHosts interface {
+	HTTPSHost(ctx context.Context, host string) error
+	Sites(next http.Handler) http.Handler
 }
 
 func redirectToHTTPS(w http.ResponseWriter, r *http.Request) {

@@ -17,9 +17,12 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/backups"
+	"github.com/sylphiras/phoenix-panel/internal/collab"
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
+	"github.com/sylphiras/phoenix-panel/internal/domains"
+	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
 	"github.com/sylphiras/phoenix-panel/internal/malware"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
@@ -57,14 +60,21 @@ type Handler struct {
 	Databases *databases.Manager
 	// Alerts manages alert webhooks (nil disables the routes).
 	Alerts *alerts.Service
+	// Domains links subdomains to servers (nil disables the routes).
+	Domains *domains.Service
 	// Versions switches Minecraft versions (Phoenix).
 	Versions *mcversions.Service
 	// Malware scans uploads (Phoenix; nil or disabled hands out signed
 	// Wings upload URLs as Pterodactyl does).
 	Malware *malware.Scanner
+	// Drive mounts servers as a network drive (nil disables the routes).
+	Drive *drive.Service
 
 	hashidsOnce sync.Once
 	hashidsEnc  *hashids.Hashids
+
+	collabOnce sync.Once
+	collabHub  *collab.Hub
 
 	emailLimiter  *api.Attempts
 	routeThrottle *api.RateLimiter
@@ -104,6 +114,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/account/ssh-keys", h.w(h.listSSHKeys))
 		r.Post("/account/ssh-keys", h.w(h.storeSSHKey))
 		r.Post("/account/ssh-keys/remove", h.w(h.deleteSSHKey))
+		h.accountDomainRoutes(r)
 		r.Get("/permissions", h.w(h.permissions))
 		r.Get("/", h.w(h.listServers))
 		r.Route("/servers/{server}", h.serverRoutes)
@@ -142,6 +153,7 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Route("/files", func(r chi.Router) {
 		r.Get("/list", h.w(h.listFiles))
 		r.Get("/contents", h.w(h.fileContents))
+		r.Get("/collab", h.w(h.fileCollab)) // Phoenix: live co-editing
 		r.Get("/download", h.w(h.downloadFile))
 		r.Put("/rename", h.w(h.renameFiles))
 		r.Post("/copy", h.w(h.copyFile))
@@ -196,6 +208,10 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	h.alertRoutes(r)
 	// Phoenix: Minecraft version switcher.
 	r.Route("/versions", h.versionRoutes)
+	// Phoenix: domain manager.
+	h.domainRoutes(r)
+	// Phoenix: mount as drive.
+	h.driveRoutes(r)
 
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))

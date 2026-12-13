@@ -130,7 +130,7 @@ function ExtensionCard({ ext, onChange }: { ext: AdminExtension; onChange: () =>
         <ExtIcon ext={ext} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/admin/extensions/${id}`} className="truncate font-medium text-white hover:text-ember-400">
+            <Link to={`/admin/extensions/${id}`} className="truncate font-medium text-fg hover:text-ember-400">
               {ext.info.name}
             </Link>
             <Badge>{ext.info.version}</Badge>
@@ -189,7 +189,7 @@ export function AdminExtensionView() {
         </Link>
         <span className="text-zinc-600">/</span>
         <ExtIcon ext={ext} size="size-7" />
-        <h2 className="text-lg font-semibold text-white">{ext.info.name}</h2>
+        <h2 className="text-lg font-semibold text-fg">{ext.info.name}</h2>
         <Badge>{ext.info.version}</Badge>
         {!ext.enabled && <Badge tone="amber">{t('extensions.disabled')}</Badge>}
       </div>

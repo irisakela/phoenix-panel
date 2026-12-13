@@ -15,6 +15,12 @@
   "language": {
     "label": "Language"
   },
+  "theme": {
+    "label": "Theme",
+    "dark": "Dark",
+    "light": "Light",
+    "system": "System"
+  },
   "status": {
     "online": "Online",
     "offline": "Offline",
@@ -55,5 +61,9 @@
     "pageMissing": "This page does not exist, or its extension is disabled.",
     "forbidden": "You do not have permission to view this page."
   },
-  "demoBanner": "This is a public demo: you can look around, but changes are turned off."
+  "demoBanner": "This is a public demo: you can look around, but changes are turned off.",
+  "footer": {
+    "source": "Source code on GitHub",
+    "supportPhoenix": "Support Phoenix"
+  }
 }

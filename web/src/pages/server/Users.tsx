@@ -130,7 +130,7 @@ function SubuserModal({ base, subuser, mine, onClose, onSaved }: { base: string;
             {Object.entries(groups.data.attributes.permissions)
               .filter(([g]) => g !== 'websocket')
               .map(([group, info]) => (
-                <div key={group} className="rounded-xl border border-white/[0.06] p-3">
+                <div key={group} className="rounded-xl border border-tint/[0.06] p-3">
                   <p className="text-sm font-medium text-zinc-100 capitalize">{group}</p>
                   <p className="mb-2 text-xs text-zinc-500">{info.description}</p>
                   {Object.entries(info.keys).map(([key, desc]) => {

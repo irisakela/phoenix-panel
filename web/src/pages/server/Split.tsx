@@ -163,7 +163,7 @@ function SplitForm({ info, onDone }: { info: SplitInfo; onDone: () => Promise<vo
             </Field>
           </div>
         </div>
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-zinc-400">
+        <div className="rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-3 text-xs text-zinc-400">
           {t('split.after', {
             memory: mib(Math.max(after.memory, 0), '∞'),
             disk: mib(Math.max(after.disk, 0), '∞'),

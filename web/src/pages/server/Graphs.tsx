@@ -202,7 +202,7 @@ export function Graphs() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-1 text-sm" role="tablist" aria-label={t('graphs.range')}>
+        <div className="flex gap-1 rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-1 text-sm" role="tablist" aria-label={t('graphs.range')}>
           {d.ranges.map((r) => (
             <button
               key={r}
@@ -210,7 +210,7 @@ export function Graphs() {
               role="tab"
               aria-selected={range === r}
               onClick={() => setRange(r)}
-              className={`rounded-lg px-3 py-1.5 transition-colors max-md:min-h-9 ${range === r ? 'bg-white/[0.08] text-white' : 'text-zinc-400 hover:text-zinc-200'}`}
+              className={`rounded-lg px-3 py-1.5 transition-colors max-md:min-h-9 ${range === r ? 'bg-tint/[0.08] text-fg' : 'text-zinc-400 hover:text-zinc-200'}`}
             >
               {t(`graphs.ranges.${r}` as 'graphs.ranges.1h')}
             </button>

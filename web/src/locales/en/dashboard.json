@@ -37,5 +37,7 @@
     "onlineSince": "Up since {{time}}",
     "offlineSince": "Last seen {{time}}",
     "notChecked": "Waiting for the first check"
-  }
+  },
+  "title": "Your servers",
+  "titleAll": "Everyone's servers"
 }

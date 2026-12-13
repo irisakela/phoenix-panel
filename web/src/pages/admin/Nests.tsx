@@ -164,7 +164,7 @@ function Eggs({ nest }: { nest: number }) {
   return (
     <div className="mt-4 grid gap-3 md:grid-cols-2">
       {q.data.data.map(({ attributes: e }) => (
-        <Link key={e.id} to={`/admin/eggs/${e.id}`} className="block rounded-xl border border-white/[0.06] p-4 transition hover:border-ember-500/40">
+        <Link key={e.id} to={`/admin/eggs/${e.id}`} className="block rounded-xl border border-tint/[0.06] p-4 transition hover:border-ember-500/40">
           <p className="font-medium text-zinc-100">{e.name}</p>
           <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{e.description}</p>
           <p className="mt-3 text-xs text-zinc-500">{t('nests.startup')}</p>
@@ -176,7 +176,7 @@ function Eggs({ nest }: { nest: number }) {
       ))}
       <Link
         to={`/admin/eggs/new?nest=${nest}`}
-        className="flex items-center justify-center rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-400 hover:border-ember-500/40 hover:text-ember-400"
+        className="flex items-center justify-center rounded-xl border border-dashed border-tint/10 p-4 text-sm text-zinc-400 hover:border-ember-500/40 hover:text-ember-400"
       >
         {t('eggs.create')}
       </Link>

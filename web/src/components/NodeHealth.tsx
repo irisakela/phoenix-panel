@@ -88,7 +88,7 @@ function NodeTile({ node, detailed }: { node: NodeHealthItem; detailed: boolean 
         <div className="flex min-w-0 items-center gap-2.5">
           <Dot node={node} />
           <div className="min-w-0">
-            <p className="truncate font-medium text-white">{node.name}</p>
+            <p className="truncate font-medium text-fg">{node.name}</p>
             <p className="truncate text-xs text-zinc-500">
               {node.location}
               {detailed && node.fqdn ? ` · ${node.fqdn}` : ''}
@@ -184,7 +184,7 @@ export function NodeHealth() {
         {mobile ? (
           <button type="button" aria-expanded={!folded} onClick={() => setFolded((f) => !f)} className="flex min-h-11 items-center gap-2 text-start">
             <span>
-              <span className="block text-sm font-medium text-white">{t('nodes.title')}</span>
+              <span className="block text-sm font-medium text-fg">{t('nodes.title')}</span>
               <span className="mt-0.5 block text-xs text-zinc-500">{t('nodes.summary', { online, total: nodes.length })}</span>
             </span>
             <svg viewBox="0 0 24 24" className={`size-4 text-zinc-400 transition-transform ${folded ? '' : 'rotate-180'}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -193,7 +193,7 @@ export function NodeHealth() {
           </button>
         ) : (
           <div>
-            <h2 className="text-sm font-medium text-white">{t('nodes.title')}</h2>
+            <h2 className="text-sm font-medium text-fg">{t('nodes.title')}</h2>
             <p className="mt-0.5 text-xs text-zinc-500">{t('nodes.summary', { online, total: nodes.length })}</p>
           </div>
         )}
