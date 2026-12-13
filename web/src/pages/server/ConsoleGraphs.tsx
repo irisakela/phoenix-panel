@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Chart } from '../../components/Chart'
 import { bytes } from '../../lib/format'
 import type { Server } from '../../lib/types'
-import type { Stats } from './Console'
+import type { Stats } from './useConsole'
 
 const samples = 20
 const colorPrimary = '#e76624'
