@@ -56,6 +56,7 @@ const ServerLayout = lazy(() => import('./pages/server/ServerLayout').then((m) =
 const Settings = lazy(() => import('./pages/server/Settings').then((m) => ({ default: m.Settings })))
 const Split = lazy(() => import('./pages/server/Split').then((m) => ({ default: m.Split })))
 const Mods = lazy(() => import('./pages/server/Mods').then((m) => ({ default: m.Mods })))
+const Players = lazy(() => import('./pages/server/Players').then((m) => ({ default: m.Players })))
 const Version = lazy(() => import('./pages/server/Version').then((m) => ({ default: m.Version })))
 const Startup = lazy(() => import('./pages/server/Startup').then((m) => ({ default: m.Startup })))
 const Users = lazy(() => import('./pages/server/Users').then((m) => ({ default: m.Users })))
@@ -91,6 +92,7 @@ const router = createBrowserRouter([
           { path: 'alerts', element: <Alerts /> },
           { path: 'version', element: <Version /> },
           { path: 'mods', element: <Mods /> },
+          { path: 'players', element: <Players /> },
           { path: 'activity', element: <Activity /> },
           { path: 'ext/:ext/*', element: <ExtensionPage area="server" /> },
         ],

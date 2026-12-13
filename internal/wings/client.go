@@ -192,6 +192,19 @@ func (c *Client) Commands(ctx context.Context, n *models.Node, serverUUID string
 	return c.call(ctx, n, http.MethodPost, "/api/servers/"+serverUUID+"/commands", map[string]any{"commands": commands})
 }
 
+// Logs is GET /api/servers/{uuid}/logs: the last size console lines (Wings
+// caps it at 100).
+func (c *Client) Logs(ctx context.Context, n *models.Node, serverUUID string, size int) ([]string, error) {
+	_, body, err := c.Do(ctx, n, Request{Method: http.MethodGet, Path: "/api/servers/" + serverUUID + "/logs", Query: url.Values{"size": {fmt.Sprint(size)}}})
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Data []string `json:"data"`
+	}
+	return out.Data, json.Unmarshal(body, &out)
+}
+
 // SystemInformation is GET /api/system.
 func (c *Client) SystemInformation(ctx context.Context, n *models.Node, version int) (map[string]any, error) {
 	path := "/api/system"
