@@ -27,6 +27,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
+	"github.com/sylphiras/phoenix-panel/internal/players"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
@@ -65,9 +66,14 @@ type Handler struct {
 	Versions *mcversions.Service
 	// Drive mounts servers as a network drive (nil disables the routes).
 	Drive *drive.Service
+	// Players is the Minecraft player manager (Phoenix); nil uses one
+	// built on Wings.
+	Players *players.Service
 
 	hashidsOnce sync.Once
 	hashidsEnc  *hashids.Hashids
+
+	playersOnce sync.Once
 
 	collabOnce sync.Once
 	collabHub  *collab.Hub
@@ -203,6 +209,8 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	h.alertRoutes(r)
 	// Phoenix: Minecraft version switcher.
 	r.Route("/versions", h.versionRoutes)
+	// Phoenix: Minecraft player manager.
+	r.Route("/players", h.playerRoutes)
 	// Phoenix: domain manager.
 	h.domainRoutes(r)
 	// Phoenix: mount as drive.
