@@ -36,7 +36,10 @@ uses the same database, so users, servers, nodes and API keys keep working
 and Wings needs no changes. Phoenix does not change Pterodactyl's data, so
 you can switch back.
 
-To update, run the installer again. `install.sh --uninstall` removes the
+To update, run the installer again. It keeps the previous version and a
+database backup (in `/var/backups/phoenix`) and goes back to them on its own
+if Phoenix does not start afterwards; `install.sh --rollback` does the same
+by hand. `install.sh --uninstall` removes the
 service and binary but keeps your database and configuration.
 
 **Game servers on the same machine?** The installer can also install Docker
@@ -199,6 +202,36 @@ set the limits, the address websites point at, and can offer panel domains
 | Server domains | Your domains |
 |---|---|
 | ![Domains](docs/screenshots/domains.png) | ![Your domains](docs/screenshots/account-domains.png) |
+
+## Monitoring
+
+Set `PHOENIX_METRICS_TOKEN` in the `.env` to serve Prometheus metrics at
+`/metrics`: requests and their durations, users, servers by status, node
+health and latency, and each server's latest CPU, memory, disk and network
+sample. Prometheus sends the token as a bearer token:
+
+```yaml
+scrape_configs:
+  - job_name: phoenix
+    scheme: https
+    authorization: { credentials: <PHOENIX_METRICS_TOKEN> }
+    static_configs: [{ targets: [panel.example.com] }]
+```
+
+Webhooks (Admin → Phoenix settings, or a server's Alerts tab) send crashes,
+high usage, nodes going offline, power actions, backups, subuser changes and
+reinstalls to Discord or as JSON. JSON requests are signed:
+`X-Phoenix-Signature` is `sha256=` and the HMAC-SHA256 of
+`<X-Phoenix-Timestamp>.<body>` with the webhook's signing secret.
+
+## Security headers
+
+Phoenix sends a Content-Security-Policy that only runs its own scripts and
+only connects to itself, its Wings nodes and the origins approved extensions
+ask for, and HSTS when `APP_URL` is https. `PHOENIX_CSP=false` and
+`PHOENIX_HSTS=false` turn them off. Rate limits and failed sign-in counters
+are kept in the database, so they survive restarts and are shared by every
+Phoenix instance (`PHOENIX_RATE_LIMIT_STORE=memory` keeps them in memory).
 
 ## Goals
 

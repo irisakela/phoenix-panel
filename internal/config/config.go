@@ -80,7 +80,10 @@ type Config struct {
 	// RateLimitStore is where rate limits are counted: "database"
 	// (default, shared and kept across restarts) or "memory"
 	// (PHOENIX_RATE_LIMIT_STORE).
-	RateLimitStore       string
+	RateLimitStore string
+	// MetricsToken turns on /metrics; scrapers send it as a bearer token
+	// (PHOENIX_METRICS_TOKEN).
+	MetricsToken         string
 	ApplicationRateLimit int
 	BackupDriver         string
 
@@ -237,6 +240,7 @@ func Load(envFile string) (*Config, error) {
 		cfg.SessionSameSite = http.SameSiteLaxMode
 	}
 	cfg.RateLimitStore = strings.ToLower(get("PHOENIX_RATE_LIMIT_STORE", "database"))
+	cfg.MetricsToken = strings.TrimSpace(get("PHOENIX_METRICS_TOKEN", ""))
 	cfg.HSTS = envBool("PHOENIX_HSTS", true)
 	cfg.CSP = envBool("PHOENIX_CSP", true)
 	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))

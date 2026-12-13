@@ -32,6 +32,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
+	"github.com/sylphiras/phoenix-panel/internal/metrics"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
@@ -79,13 +80,14 @@ type Server struct {
 	passkeys   *passkeys.Handler
 	exts       *extensions.Handler
 
-	csp cspCache
+	csp     cspCache
+	metrics *metrics.Metrics
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
 // need it.
 func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
-	s := &Server{cfg: cfg, db: db, log: log}
+	s := &Server{cfg: cfg, db: db, log: log, metrics: &metrics.Metrics{DB: db, Token: cfg.MetricsToken, Log: log}}
 	demo.Configure(cfg.Demo.Enabled, cfg.Demo.Username)
 	if db == nil {
 		return s
@@ -273,8 +275,12 @@ func (s *Server) routes() http.Handler {
 	r.Use(middleware.RealIP)
 	r.Use(s.requestLogger)
 	r.Use(middleware.Recoverer)
+	r.Use(s.metrics.Middleware)
 	r.Use(middleware.Compress(5))
 	r.Use(s.securityHeaders)
+	// Prometheus scrapes /metrics with PHOENIX_METRICS_TOKEN as a bearer
+	// token; without the variable it is not found.
+	r.Get("/metrics", s.metrics.ServeHTTP)
 	if s.sso != nil && s.sessions != nil {
 		// SSO callbacks can be configured at any path, so they are
 		// matched before routing.
