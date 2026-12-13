@@ -29,6 +29,7 @@ export interface SiteConfig {
     graphs?: boolean
     server_alerts?: boolean
     version_switcher?: boolean
+    mod_browser?: boolean
     domains?: boolean
     user_domains?: boolean
     drive?: boolean

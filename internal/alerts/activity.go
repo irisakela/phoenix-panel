@@ -37,6 +37,7 @@ var activityEvents = map[string]activityEvent{
 	"server:startup.image":           {EventChanges, LevelInfo, "The Docker image of %s changed"},
 	"server:settings.rename":         {EventChanges, LevelInfo, "%s was renamed"},
 	"server:version.switch":          {EventChanges, LevelInfo, "%s switched to another version"},
+	"server:mods.install":            {EventChanges, LevelInfo, "Content from Modrinth was installed on %s"},
 }
 
 // ActivityEvents lists the activity log events webhooks receive, by

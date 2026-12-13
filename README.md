@@ -169,6 +169,28 @@ the last person leaves the file.
 
 ![Live co-editing](docs/screenshots/co-editing.png)
 
+## Mods from Modrinth
+
+Minecraft servers get a **Mods** page that searches
+[Modrinth](https://modrinth.com) (the only source) for plugins (Paper,
+Purpur), mods and modpacks (Fabric, Forge, NeoForge), filtered by the
+server's type and Minecraft version from the version switcher.
+
+- **Server files only.** Client-only projects are hidden from search and
+  refused on install. Required dependencies come along; client-only ones
+  are skipped. Modpacks install only the files the pack marks as running on
+  servers, plus `overrides/` and `server-overrides/` (never
+  `client-overrides/`).
+- **Warning first.** Every install shows a warning about third-party code
+  and the exact files to be downloaded and left out, and needs a ticked
+  confirmation (the API refuses installs without it).
+- Wings downloads the files, optionally after a backup. Downloads must come
+  from Modrinth's CDN (modpacks: the hosts the `.mrpack` format allows).
+
+Admins turn it off under **Admin → Settings → Versions**.
+
+![Mod browser](docs/screenshots/mods.png)
+
 ## Domains
 
 Users connect domains they own under **Account → Domains**, in one of two

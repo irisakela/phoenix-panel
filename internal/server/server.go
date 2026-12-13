@@ -34,6 +34,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/metrics"
 	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/modrinth"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/passkeys"
@@ -74,6 +75,7 @@ type Server struct {
 	stats      *stats.Collector
 	alerts     *alerts.Service
 	versions   *mcversions.Service
+	mods       *modrinth.Service
 	domains    *domains.Service
 	drive      *drive.Service
 	sso        *sso.Handler
@@ -137,6 +139,8 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.stats = &stats.Collector{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnSamples: s.alerts.OnSamples}
 	s.versions = &mcversions.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,
 		Catalog: &mcversions.Catalog{BaseURL: func(ctx context.Context) string { return s.settings.Get(ctx, mcversions.KeyCatalogURL) }}}
+	s.mods = &modrinth.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,
+		Client: &modrinth.Client{BaseURL: func(ctx context.Context) string { return s.settings.Get(ctx, modrinth.KeyAPIURL) }}}
 	s.domains = &domains.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, HTTPS: cfg.TLS.ACME}
 	s.drive = &drive.Service{DB: db, Settings: s.settings, Wings: s.wings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
@@ -332,7 +336,7 @@ func (s *Server) routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter("phoenix-client", s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Mods: s.mods, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter("phoenix-client", s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
@@ -479,6 +483,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		Graphs          bool `json:"graphs"`
 		ServerAlerts    bool `json:"server_alerts"`
 		VersionSwitcher bool `json:"version_switcher"`
+		ModBrowser      bool `json:"mod_browser"`
 		Domains         bool `json:"domains"`
 		UserDomains     bool `json:"user_domains"`
 		Drive           bool `json:"drive"`
@@ -512,6 +517,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 			Graphs:          s.settings.Bool(ctx, stats.KeyEnabled),
 			ServerAlerts:    s.settings.Bool(ctx, alerts.KeyEnabled) && s.settings.Bool(ctx, alerts.KeyServerWebhooks),
 			VersionSwitcher: s.settings.Bool(ctx, mcversions.KeyEnabled),
+			ModBrowser:      s.settings.Bool(ctx, modrinth.KeyEnabled),
 			Domains:         s.settings.Bool(ctx, domains.KeyEnabled),
 			UserDomains:     s.settings.Bool(ctx, domains.KeyEnabled) && s.settings.Bool(ctx, domains.KeyUserDomains),
 			Drive:           s.settings.Bool(ctx, drive.KeyEnabled),

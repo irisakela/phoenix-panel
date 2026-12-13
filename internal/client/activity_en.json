@@ -78,6 +78,7 @@
     "server.split.create": "Split :name off this server",
     "server.split.delete": "Merged split server :name back into this server",
     "server.version.switch": "Switched to :loader :version (build :build)",
+    "server.mods.install": "Installed :project :version from Modrinth",
     "server.domain.create": "Linked the domain :name",
     "server.domain.delete": "Removed the domain :name",
     "server.drive.password-create": "Created the drive password :name",
