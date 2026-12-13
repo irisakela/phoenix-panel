@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,9 @@ import (
 )
 
 func TestUpdateRequests(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the in-panel updater uses systemd and only runs on Linux")
+	}
 	t.Setenv("PHOENIX_UPDATE_CHECK", "false")
 	base := t.TempDir()
 	h := &Handler{Cfg: &config.Config{UpdateDir: base}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
