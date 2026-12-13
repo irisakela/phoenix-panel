@@ -232,6 +232,11 @@ func Load(envFile string) (*Config, error) {
 	if cfg.TLS.ACME && cfg.TLS.CertFile != "" {
 		return nil, errors.New("set either PHOENIX_TLS_ACME or PHOENIX_TLS_CERT/PHOENIX_TLS_KEY, not both")
 	}
+	// With built-in HTTPS, Listen only speaks TLS, so an http:// APP_URL
+	// would hand out links and a Wings remote: that cannot work.
+	if cfg.TLS.Enabled() {
+		cfg.AppURL = withHTTPS(cfg.AppURL)
+	}
 	cfg.SessionCookie = get("SESSION_COOKIE", slug(get("APP_NAME", "pterodactyl"))+"_session")
 	cfg.SessionLifetime = time.Duration(envInt("SESSION_LIFETIME", 720)) * time.Minute
 	cfg.SessionSecure = envBool("SESSION_SECURE_COOKIE", strings.HasPrefix(cfg.AppURL, "https://"))

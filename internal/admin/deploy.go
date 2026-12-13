@@ -49,7 +49,7 @@ func (h *Handler) deployToken(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	token := *key.Identifier + plain
-	cmd := fmt.Sprintf("cd /etc/pterodactyl && sudo wings configure --panel-url %s --token %s --node %d", h.Cfg.AppURL, token, n.ID)
+	cmd := fmt.Sprintf("cd /etc/pterodactyl && sudo wings configure --panel-url %s --token %s --node %d", h.Cfg.PanelURL(r), token, n.ID)
 	if os.Getenv("APP_DEBUG") == "true" {
 		cmd += " --allow-insecure"
 	}

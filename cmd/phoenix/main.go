@@ -21,6 +21,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -195,6 +196,9 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 
 	errc := make(chan error, len(servers))
 	log.Info("phoenix listening", "addr", cfg.Listen, "scheme", scheme, "version", version.Version)
+	if strings.HasPrefix(cfg.AppURL, "http://") && !config.LocalURL(cfg.AppURL) {
+		log.Warn("APP_URL uses http. Wings' remote:, install commands and e-mail links are built from it, and browsers block server consoles on http panels with https nodes. Set APP_URL to https:// once the panel has a certificate.", "app_url", cfg.AppURL)
+	}
 	for _, l := range listen {
 		go func() { errc <- l() }()
 	}
