@@ -51,6 +51,7 @@ export function ServerLayout() {
     { to: 'network', label: t('tabs.network'), show: can('allocation.read') },
     { to: 'domains', label: td('tabs.server'), show: !!site?.features.domains && can('allocation.read') },
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
+    { to: 'players', label: t('tabs.players'), show: (can('player.read') || can('control.console')) && isMinecraftJava(server) },
     { to: 'version', label: t('tabs.version'), show: !!site?.features.version_switcher && can('startup.read') && isMinecraftJava(server) },
     { to: 'settings', label: t('tabs.settings'), show: true },
     { to: 'split', label: t('tabs.split'), show: !!site?.features.server_splitting && (q.data.meta.is_server_owner || !!user?.admin) },

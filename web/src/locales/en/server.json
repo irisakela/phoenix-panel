@@ -32,7 +32,8 @@
     "settings": "Settings",
     "activity": "Activity",
     "split": "Split",
-    "version": "Version"
+    "version": "Version",
+    "players": "Players"
   },
   "power": {
     "start": "Start",
@@ -347,5 +348,45 @@
       "done": "Done",
       "failed": "Failed"
     }
+  },
+  "players": {
+    "title": "Players",
+    "online": "Online",
+    "onlineCount": "{{count}} of {{max}} online",
+    "whitelist": "Whitelist",
+    "operators": "Operators",
+    "banned": "Banned",
+    "refresh": "Refresh",
+    "offline": "The server isn't running. Start it to see who is online and to make changes; the lists below are read from its files.",
+    "offlineTitle": "The server is offline",
+    "noAnswer": "The server didn't answer the list command in time, so who is online is unknown. Try Refresh in a moment.",
+    "nobody": "Nobody is online",
+    "nobodyBody": "Players show up here as soon as they join.",
+    "player": "Player",
+    "status": "Status",
+    "operator": "Operator",
+    "whitelisted": "Whitelisted",
+    "op": "Make operator",
+    "deop": "Remove operator",
+    "addWhitelist": "Add to whitelist",
+    "unwhitelist": "Remove from whitelist",
+    "remove": "Remove",
+    "kick": "Kick",
+    "ban": "Ban",
+    "pardon": "Unban",
+    "whitelistOn": "Whitelist on",
+    "whitelistOff": "Whitelist off",
+    "whitelistEmpty": "Nobody is on the whitelist yet.",
+    "operatorsEmpty": "This server has no operators.",
+    "bannedEmpty": "Nobody is banned.",
+    "level": "Level",
+    "reason": "Reason",
+    "reasonHint": "Optional. The player sees it.",
+    "namePlaceholder": "Player name",
+    "opWarning": "Operators can run any command in the game, including stopping the server. Only make people you trust operators.",
+    "kickTitle": "Kick {{player}}",
+    "kickBody": "The player is disconnected and can join again straight away.",
+    "banTitle": "Ban {{player}}",
+    "banBody": "The player is disconnected and can't join again until you unban them."
   }
 }
