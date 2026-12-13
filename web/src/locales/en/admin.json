@@ -464,11 +464,15 @@
       "intervalHint": "Seconds (15–3600)."
     },
     "versions": {
-      "title": "Minecraft version switcher",
+      "title": "Minecraft version switcher and mods",
       "hint": "Lets users switch a Minecraft server to another game version or server type (Vanilla, Paper, Purpur, Fabric, Forge, NeoForge) from the server's Version page, without a reinstall. Worlds, plugins and settings stay; only the server jar and the loader's own files change.",
       "enabled": "Allow switching versions",
       "catalog": "Version catalog URL",
-      "catalogHint": "An MCJars-compatible versions API. Leave empty for the public one at versions.mcjars.app. Wings downloads the files, so nodes need internet access."
+      "catalogHint": "An MCJars-compatible versions API. Leave empty for the public one at versions.mcjars.app. Wings downloads the files, so nodes need internet access.",
+      "mods": "Allow installing mods, plugins and modpacks from Modrinth",
+      "modsHint": "Adds a Mods page to Minecraft servers. Users search Modrinth, see a warning and the exact files, then Wings downloads them. Client-only mods are never installed.",
+      "modrinth": "Modrinth API URL",
+      "modrinthHint": "Leave empty for api.modrinth.com/v2. Downloads only come from Modrinth's CDN (and, for modpacks, the hosts the modpack format allows)."
     },
     "drive": {
       "title": "Mount as drive",

@@ -53,6 +53,7 @@ export function ServerLayout() {
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
     { to: 'players', label: t('tabs.players'), show: (can('player.read') || can('control.console')) && isMinecraftJava(server) },
     { to: 'version', label: t('tabs.version'), show: !!site?.features.version_switcher && can('startup.read') && isMinecraftJava(server) },
+    { to: 'mods', label: t('tabs.mods'), show: !!site?.features.mod_browser && can('file.read') && isMinecraftJava(server) },
     { to: 'settings', label: t('tabs.settings'), show: true },
     { to: 'split', label: t('tabs.split'), show: !!site?.features.server_splitting && (q.data.meta.is_server_owner || !!user?.admin) },
     { to: 'alerts', label: tm('tabs.alerts'), show: (!!site?.features.server_alerts && q.data.meta.is_server_owner) || !!user?.admin },

@@ -26,6 +26,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/modrinth"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/players"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
@@ -64,6 +65,8 @@ type Handler struct {
 	Domains *domains.Service
 	// Versions switches Minecraft versions (Phoenix).
 	Versions *mcversions.Service
+	// Mods installs from Modrinth (Phoenix).
+	Mods *modrinth.Service
 	// Drive mounts servers as a network drive (nil disables the routes).
 	Drive *drive.Service
 	// Players is the Minecraft player manager (Phoenix); nil uses one
@@ -209,6 +212,8 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	h.alertRoutes(r)
 	// Phoenix: Minecraft version switcher.
 	r.Route("/versions", h.versionRoutes)
+	// Phoenix: Modrinth mod, plugin and modpack browser.
+	r.Route("/mods", h.modRoutes)
 	// Phoenix: Minecraft player manager.
 	r.Route("/players", h.playerRoutes)
 	// Phoenix: domain manager.

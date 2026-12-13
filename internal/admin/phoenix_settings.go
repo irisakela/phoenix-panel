@@ -9,6 +9,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/domains"
 	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
+	"github.com/sylphiras/phoenix-panel/internal/modrinth"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
@@ -56,6 +57,8 @@ func phoenixRules() api.Rules {
 		{Field: alerts.KeyNodeFailures, Rules: "sometimes|required|integer|between:1,100"},
 		{Field: mcversions.KeyEnabled, Rules: boolRule()},
 		{Field: mcversions.KeyCatalogURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: modrinth.KeyEnabled, Rules: boolRule()},
+		{Field: modrinth.KeyAPIURL, Rules: "sometimes|nullable|string|max:500"},
 		{Field: domains.KeyEnabled, Rules: boolRule()},
 		{Field: domains.KeyUserDomains, Rules: boolRule()},
 		{Field: domains.KeyMaxPerServer, Rules: "sometimes|required|integer|between:0,100"},
@@ -106,6 +109,8 @@ func phoenixAttributes() map[string]string {
 		alerts.KeyNodeFailures:   "Failed checks before a node is offline",
 		mcversions.KeyEnabled:    "Version switcher",
 		mcversions.KeyCatalogURL: "Version catalog URL",
+		modrinth.KeyEnabled:      "Mod browser",
+		modrinth.KeyAPIURL:       "Modrinth API URL",
 		domains.KeyEnabled:       "Domain manager",
 		domains.KeyUserDomains:   "Users can connect their own domains",
 		domains.KeyMaxPerServer:  "Domains per server",
@@ -175,8 +180,8 @@ func (h *Handler) updatePhoenixSettings(w http.ResponseWriter, r *http.Request) 
 				return fieldError(k, "The "+phoenixAttributes()[k]+" "+err.Error()+".")
 			}
 		}
-		if k == mcversions.KeyCatalogURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
-			return fieldError(k, "The Version catalog URL must be a full URL.")
+		if (k == mcversions.KeyCatalogURL || k == modrinth.KeyAPIURL) && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
+			return fieldError(k, "The "+phoenixAttributes()[k]+" must be a full URL.")
 		}
 		if (k == KeyLogoURL || k == theme.KeyFaviconURL) && !theme.ValidURL(s) {
 			return fieldError(k, "The "+phoenixAttributes()[k]+" must be a full URL or start with /.")

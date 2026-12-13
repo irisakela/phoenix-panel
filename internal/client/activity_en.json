@@ -78,6 +78,7 @@
     "server.split.create": "Split :name off this server",
     "server.split.delete": "Merged split server :name back into this server",
     "server.version.switch": "Switched to :loader :version (build :build)",
+    "server.mods.install": "Installed :project :version from Modrinth",
     "server.player.kick": "Kicked :player from the server",
     "server.player.ban": "Banned :player",
     "server.player.pardon": "Lifted the ban on :player",

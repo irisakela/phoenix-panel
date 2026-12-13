@@ -205,6 +205,13 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
           <Field label={t('settings.versions.catalog')} hint={t('settings.versions.catalogHint')}>
             <Input value={f['phoenix:versions:catalog_url'] ?? ''} onChange={set('phoenix:versions:catalog_url')} placeholder="https://versions.mcjars.app" />
           </Field>
+          <div className="flex flex-col gap-1">
+            {toggle('phoenix:versions:mods_enabled', t('settings.versions.mods'))}
+            <p className="ms-12 text-xs text-zinc-500">{t('settings.versions.modsHint')}</p>
+          </div>
+          <Field label={t('settings.versions.modrinth')} hint={t('settings.versions.modrinthHint')}>
+            <Input value={f['phoenix:versions:modrinth_url'] ?? ''} onChange={set('phoenix:versions:modrinth_url')} placeholder="https://api.modrinth.com/v2" />
+          </Field>
           {footer}
         </div>
       </Card>
