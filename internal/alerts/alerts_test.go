@@ -17,8 +17,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/sylphiras/phoenix-panel/internal/activity"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/orderedmap"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 	"github.com/sylphiras/phoenix-panel/internal/stats"
 	"github.com/sylphiras/phoenix-panel/internal/testdb"
@@ -348,5 +350,64 @@ func TestRoutes(t *testing.T) {
 	scope = nil
 	if code, _ = do("DELETE", "/hooks/1", ``); code != 204 {
 		t.Errorf("delete = %d", code)
+	}
+}
+
+func TestActivityWebhooksAreSigned(t *testing.T) {
+	f := setup(t)
+	f.svc.SigningKey = []byte("app-key")
+	var mu sync.Mutex
+	var got []struct {
+		body      map[string]any
+		signature string
+		raw       []byte
+		ts        string
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		var m map[string]any
+		_ = json.Unmarshal(b, &m)
+		mu.Lock()
+		got = append(got, struct {
+			body      map[string]any
+			signature string
+			raw       []byte
+			ts        string
+		}{m, r.Header.Get("X-Phoenix-Signature"), b, r.Header.Get("X-Phoenix-Timestamp")})
+		mu.Unlock()
+	}))
+	t.Cleanup(srv.Close)
+	url, _ := f.svc.Enc.EncryptString(srv.URL)
+	f.db.MustExec(`INSERT INTO phoenix_alert_webhooks (id, server_id, name, url, format, events, enabled) VALUES (50, NULL, 'ops', ?, 'json', 'power,backup', 1)`, url)
+
+	log := &activity.Logger{DB: f.db, OnLog: f.svc.OnActivity}
+	ctx := context.Background()
+	actor, typ := uint64(1), models.MorphUser
+	for _, ev := range []string{"server:power.start", "server:file.write", "server:backup.fail", "server:subuser.create"} {
+		e := &activity.Entry{Event: ev, ActorID: &actor, ActorType: &typ, Properties: orderedmap.New()}
+		e.Subjects = []activity.Subject{{ID: 1, Type: models.MorphServer}}
+		if err := log.Log(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.svc.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 {
+		t.Fatalf("sent %d webhooks, want 2 (power and backup only)", len(got))
+	}
+	acts := map[string]bool{}
+	secret := f.svc.Secret(&Webhook{ID: 50})
+	for _, g := range got {
+		acts[g.body["activity"].(string)] = true
+		if g.body["event"] != KindActivity || g.body["actor"] != "dana" {
+			t.Errorf("body = %v", g.body)
+		}
+		if g.signature != Sign(secret, g.ts, g.raw) || !strings.HasPrefix(secret, "whsec_") {
+			t.Errorf("signature %q does not verify", g.signature)
+		}
+	}
+	if !acts["server:power.start"] || !acts["server:backup.fail"] {
+		t.Errorf("activities = %v", acts)
 	}
 }

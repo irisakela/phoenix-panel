@@ -3,6 +3,9 @@ package alerts
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -213,6 +217,11 @@ func (s *Service) post(ctx context.Context, h *Webhook, a Alert) Result {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Phoenix-Panel-Alerts/1.0")
+	if h.Format == FormatJSON {
+		ts := strconv.FormatInt(s.now().Unix(), 10)
+		req.Header.Set("X-Phoenix-Timestamp", ts)
+		req.Header.Set("X-Phoenix-Signature", Sign(s.Secret(h), ts, body))
+	}
 	resp, err := s.client(h).Do(req)
 	if err != nil {
 		if errors.Is(err, errPrivate) {
@@ -266,4 +275,27 @@ func (s *Service) Dispatch(ctx context.Context, a Alert, hooks []Webhook) {
 			}
 		}()
 	}
+}
+
+// Secret is the key a JSON webhook's requests are signed with. It is
+// derived from APP_KEY and the webhook's id, so nothing extra is stored;
+// the webhook's settings show it.
+func (s *Service) Secret(h *Webhook) string {
+	if len(s.SigningKey) == 0 {
+		return ""
+	}
+	m := hmac.New(sha256.New, s.SigningKey)
+	fmt.Fprintf(m, "phoenix-webhook:%d", h.ID)
+	return "whsec_" + hex.EncodeToString(m.Sum(nil))
+}
+
+// Sign returns the X-Phoenix-Signature header for a request body:
+// "sha256=" and the hex HMAC-SHA256 of "<timestamp>.<body>" keyed with the
+// webhook's secret. Receivers recompute it and compare, and reject old
+// timestamps to stop replays.
+func Sign(secret, timestamp string, body []byte) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte(timestamp + "."))
+	m.Write(body)
+	return "sha256=" + hex.EncodeToString(m.Sum(nil))
 }

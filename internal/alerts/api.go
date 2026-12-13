@@ -36,6 +36,8 @@ type View struct {
 	LastStatus      *int64     `json:"last_status"`
 	LastError       *string    `json:"last_error"`
 	CreatedAt       *time.Time `json:"created_at"`
+	// Secret signs JSON webhooks' requests (X-Phoenix-Signature).
+	Secret string `json:"secret,omitempty"`
 }
 
 // LogEntry is a sent alert.
@@ -60,7 +62,14 @@ func (s *Service) view(h *Webhook) View {
 	}
 	return View{ID: h.ID, Name: h.Name, URLHint: hint, Format: h.Format, Events: events, CPUThreshold: h.CPUThreshold,
 		MemoryThreshold: h.MemoryThreshold, DiskThreshold: h.DiskThreshold, Enabled: h.Enabled, LastSentAt: h.LastSentAt,
-		LastStatus: h.LastStatus, LastError: h.LastError, CreatedAt: h.CreatedAt}
+		LastStatus: h.LastStatus, LastError: h.LastError, CreatedAt: h.CreatedAt, Secret: s.secretFor(h)}
+}
+
+func (s *Service) secretFor(h *Webhook) string {
+	if h.Format != FormatJSON {
+		return ""
+	}
+	return s.Secret(h)
 }
 
 // URLHint shortens a webhook URL to its host and the start of its path.
@@ -189,7 +198,7 @@ func (s *Service) read(r *http.Request, serverID *uint32, creating bool) (*input
 		for _, e := range list {
 			v, _ := e.(string)
 			if !slices.Contains(Events, v) {
-				return nil, nil, fieldError("events", "The events must be crash, usage or node.")
+				return nil, nil, fieldError("events", "The events must be one of "+strings.Join(Events, ", ")+".")
 			}
 			if !slices.Contains(events, v) {
 				events = append(events, v)
@@ -328,7 +337,8 @@ func (s *Service) test(w http.ResponseWriter, r *http.Request, serverID *uint32)
 }
 
 func describeEvents(events string) string {
-	names := map[string]string{EventCrash: "server crashes", EventUsage: "high CPU, memory or disk use", EventNode: "nodes going offline"}
+	names := map[string]string{EventCrash: "server crashes", EventUsage: "high CPU, memory or disk use", EventNode: "nodes going offline",
+		EventPower: "starts and stops", EventBackup: "backups", EventAccess: "subuser changes", EventChanges: "reinstalls and setting changes"}
 	var out []string
 	for _, e := range strings.Split(events, ",") {
 		if n, ok := names[strings.TrimSpace(e)]; ok {

@@ -129,7 +129,8 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		s.backups.S3 = &s3.Client{Cfg: s3.Config{Region: cfg.S3Region, Key: cfg.S3Key, Secret: cfg.S3Secret, Bucket: cfg.S3Bucket,
 			Endpoint: cfg.S3Endpoint, PathStyle: cfg.S3PathStyle, Accelerate: cfg.S3Accelerate, StorageClass: cfg.S3StorageClass}}
 	}
-	s.alerts = &alerts.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, AppName: appName}
+	s.alerts = &alerts.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, AppName: appName, SigningKey: []byte(cfg.AppKey)}
+	s.activity.OnLog = s.alerts.OnActivity
 	s.nodeHealth = &nodehealth.Monitor{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnCheck: s.alerts.OnNodeCheck}
 	s.stats = &stats.Collector{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnSamples: s.alerts.OnSamples}
 	s.versions = &mcversions.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,

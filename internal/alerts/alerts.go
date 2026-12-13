@@ -64,10 +64,15 @@ const (
 	EventCrash = "crash"
 	EventUsage = "usage"
 	EventNode  = "node"
+	// Server activity, from the activity log.
+	EventPower   = "power"   // started, stopped, restarted, killed
+	EventBackup  = "backup"  // backups and restores finishing or failing
+	EventAccess  = "access"  // subusers added, changed or removed
+	EventChanges = "changes" // reinstalls, startup and name changes, version switches
 )
 
 // Events lists the subscribable events.
-var Events = []string{EventCrash, EventUsage, EventNode}
+var Events = []string{EventCrash, EventUsage, EventNode, EventPower, EventBackup, EventAccess, EventChanges}
 
 // Alert kinds sent in payloads.
 const (
@@ -76,6 +81,8 @@ const (
 	KindNodeOffline = "node_offline"
 	KindNodeOnline  = "node_online"
 	KindTest        = "test"
+	// KindActivity alerts carry the activity log event in Activity.
+	KindActivity = "server_activity"
 )
 
 // Levels.
@@ -202,6 +209,13 @@ type Alert struct {
 	Threshold *float64   `json:"threshold,omitempty"`
 	URL       string     `json:"url,omitempty"`
 	Time      time.Time  `json:"timestamp"`
+	// Activity is the activity log event (server:power.start, ...) of a
+	// server_activity alert, and Actor who caused it.
+	Activity   string         `json:"activity,omitempty"`
+	Actor      string         `json:"actor,omitempty"`
+	Properties map[string]any `json:"properties,omitempty"`
+
+	subscription string
 }
 
 // event is the subscription an alert kind belongs to.
@@ -213,6 +227,8 @@ func (a *Alert) event() string {
 		return EventUsage
 	case KindNodeOffline, KindNodeOnline:
 		return EventNode
+	case KindActivity:
+		return a.subscription
 	}
 	return a.Kind
 }
@@ -231,6 +247,8 @@ type Service struct {
 	// the defaults.
 	Client       *http.Client
 	ServerClient *http.Client
+	// SigningKey derives each JSON webhook's signing secret (APP_KEY).
+	SigningKey []byte
 	// Grace is how long a possible crash waits before it is reported
 	// (DefaultGrace when 0).
 	Grace time.Duration
