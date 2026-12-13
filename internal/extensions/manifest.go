@@ -13,8 +13,11 @@ package extensions
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"path"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -36,6 +39,17 @@ type Manifest struct {
 	Info     Info      `yaml:"info" json:"info"`
 	Web      Web       `yaml:"web" json:"web"`
 	Settings []Setting `yaml:"settings" json:"settings"`
+	// Permissions lists what the extension needs beyond running in the
+	// panel's pages. An admin approves them before the extension runs.
+	Permissions Permissions `yaml:"permissions" json:"permissions"`
+}
+
+// Permissions are the extra rights an extension asks for.
+type Permissions struct {
+	// Network lists the origins (https://host[:port] or wss://host[:port])
+	// the extension's script may connect to. The panel's
+	// Content-Security-Policy blocks every other outside origin.
+	Network []string `yaml:"network" json:"network"`
 }
 
 // Info describes the extension, like Blueprint's conf.yml "info" block.
@@ -122,6 +136,18 @@ func (m *Manifest) validate() error {
 	if m.Web.Script != "" && !strings.HasSuffix(m.Web.Script, ".js") && !strings.HasSuffix(m.Web.Script, ".mjs") {
 		return fmt.Errorf("web.script must be a .js or .mjs file")
 	}
+	origins := make([]string, 0, len(m.Permissions.Network))
+	for _, raw := range m.Permissions.Network {
+		o, err := NormalizeOrigin(raw)
+		if err != nil {
+			return fmt.Errorf("permissions.network: %w", err)
+		}
+		if !slices.Contains(origins, o) {
+			origins = append(origins, o)
+		}
+	}
+	sort.Strings(origins)
+	m.Permissions.Network = origins
 	seen := map[string]bool{}
 	for n := range m.Settings {
 		s := &m.Settings[n]
@@ -228,4 +254,15 @@ func webPath(p string) (string, bool) {
 		return "", false
 	}
 	return clean, true
+}
+
+// NormalizeOrigin checks that raw is an https or wss origin and returns it
+// as scheme://host[:port], lower case.
+func NormalizeOrigin(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "wss") || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || strings.ContainsAny(u.Host, "*;' ") {
+		return "", fmt.Errorf("%q must be an https:// or wss:// origin such as https://api.example.com", raw)
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host), nil
 }

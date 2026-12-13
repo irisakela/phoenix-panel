@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -138,8 +139,69 @@ func key(id, name string) string { return "phoenix:extensions:" + id + ":" + nam
 // unless an admin turned them off, so one copied into the folder by hand
 // works after a restart.
 func (r *Registry) Enabled(ctx context.Context, id string) bool {
+	if !r.SwitchedOn(ctx, id) {
+		return false
+	}
+	e := r.Get(id)
+	return e == nil || !r.NeedsApproval(ctx, e)
+}
+
+// SwitchedOn reports whether an admin left the extension turned on, whether
+// or not it still waits for approval.
+func (r *Registry) SwitchedOn(ctx context.Context, id string) bool {
 	v, ok := r.Settings.Raw(ctx, "settings::"+key(id, "enabled"))
 	return !ok || v != "false"
+}
+
+// Approved returns the network origins an admin approved for an extension.
+func (r *Registry) Approved(ctx context.Context, id string) []string {
+	var out []string
+	if raw, ok := r.Settings.Raw(ctx, "settings::"+key(id, "approved_network")); ok {
+		_ = json.Unmarshal([]byte(raw), &out)
+	}
+	return out
+}
+
+// NeedsApproval reports whether the extension asks for permissions an admin
+// has not approved yet, for example after an update added a network origin.
+// Such an extension does not run until it is approved.
+func (r *Registry) NeedsApproval(ctx context.Context, e *Extension) bool {
+	want := e.Manifest.Permissions.Network
+	if len(want) == 0 {
+		return false
+	}
+	have := r.Approved(ctx, e.Manifest.Info.Identifier)
+	for _, o := range want {
+		if !slices.Contains(have, o) {
+			return true
+		}
+	}
+	return false
+}
+
+// Approve records the extension's current permissions as approved.
+func (r *Registry) Approve(ctx context.Context, e *Extension) error {
+	b, _ := json.Marshal(append([]string{}, e.Manifest.Permissions.Network...))
+	return r.Settings.Set(ctx, key(e.Manifest.Info.Identifier, "approved_network"), string(b))
+}
+
+// NetworkOrigins lists the approved origins of every enabled extension, for
+// the panel's Content-Security-Policy.
+func (r *Registry) NetworkOrigins(ctx context.Context) []string {
+	exts, _ := r.List()
+	var out []string
+	for _, e := range exts {
+		if len(e.Manifest.Permissions.Network) == 0 || !r.Enabled(ctx, e.Manifest.Info.Identifier) {
+			continue
+		}
+		for _, o := range e.Manifest.Permissions.Network {
+			if !slices.Contains(out, o) {
+				out = append(out, o)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // SetEnabled turns an extension on or off.
@@ -218,6 +280,35 @@ func (r *Registry) Remove(ctx context.Context, id string) error {
 		return err
 	}
 	return r.Load()
+}
+
+// Inspect reads the manifest of a zipped extension without installing it,
+// so an admin can see what it asks for first.
+func Inspect(ra io.ReaderAt, size int64) (*Manifest, error) {
+	zr, err := zip.NewReader(ra, size)
+	if err != nil {
+		return nil, fmt.Errorf("the file is not a zip archive: %w", err)
+	}
+	prefix, err := archiveRoot(zr)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range zr.File {
+		if strings.ReplaceAll(f.Name, `\`, "/") != prefix+ManifestFile {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer rc.Close()
+		b, err := io.ReadAll(io.LimitReader(rc, 1<<20))
+		if err != nil {
+			return nil, err
+		}
+		return ParseManifest(b)
+	}
+	return nil, fmt.Errorf("the archive has no %s", ManifestFile)
 }
 
 // Install unpacks a zipped extension (a .phx file) into Dir, replacing an

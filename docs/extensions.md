@@ -16,7 +16,9 @@ rebuild.
 ## Installing
 
 - **Admin page**: *Admin → Extensions → Upload extension*, then pick a
-  `.phx` file. Reload the page to load the extension's interface.
+  `.phx` file. Phoenix shows what the extension can do (run code in the
+  browser, contact which outside sites) and installs it only when you
+  press *Install*. Reload the page to load the extension's interface.
 - **By hand**: copy the extension's folder into the extensions folder and
   press *Rescan folder* (or restart Phoenix). The folder name must equal the
   extension's identifier.
@@ -67,7 +69,21 @@ settings:                      # edited on the extension's admin page
   - key: tone
     type: select
     options: [ember, calm]
+
+permissions:
+  network:                     # outside origins the script may contact
+    - https://api.example.com
+    - wss://live.example.com
 ```
+
+The panel sends a Content-Security-Policy that blocks scripts from other
+sites and connections to anything except the panel, its Wings nodes and the
+origins that enabled extensions list under `permissions.network`
+(`https://` or `wss://` origins only, no paths or wildcards). An extension
+that asks for origins nobody approved does not run: the upload dialog
+approves them, and an extension copied in by hand, or an update that adds an
+origin, shows *Review and approve* on its card. Images may still come from
+any https site. `PHOENIX_CSP=false` turns the policy off for debugging.
 
 Settings are stored in the `settings` table as
 `settings::phoenix:extensions:<identifier>:settings`. Public settings

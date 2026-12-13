@@ -49,7 +49,7 @@ export function AdminNodes() {
   )
 }
 
-function NodeModal({ node, onClose, onSaved }: { node?: Node; onClose: () => void; onSaved: () => Promise<void> }) {
+export function NodeModal({ node, onClose, onSaved }: { node?: Node; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('admin')
   const locations = useQuery<List<Location>>(`${A}/locations?per_page=100`)
   const [f, setF] = useState({

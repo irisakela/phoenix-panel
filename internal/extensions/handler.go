@@ -41,6 +41,19 @@ type AdminEntry struct {
 	HasUI    bool           `json:"has_ui"`
 	Schema   []Setting      `json:"schema"`
 	Settings map[string]any `json:"settings"`
+	// Permissions are what the extension asks for; NeedsApproval is set
+	// while they wait for an admin, and the extension does not run.
+	Permissions   Permissions `json:"permissions"`
+	NeedsApproval bool        `json:"needs_approval"`
+}
+
+// Preview is what an uploaded package would install.
+type Preview struct {
+	Info        Info        `json:"info"`
+	HasUI       bool        `json:"has_ui"`
+	Permissions Permissions `json:"permissions"`
+	// Installed is the version already installed, if any.
+	Installed string `json:"installed,omitempty"`
 }
 
 // assetURL is the URL of a file in an extension's web/ folder. The query
@@ -123,12 +136,14 @@ func (h *Handler) adminEntry(r *http.Request, e *Extension) AdminEntry {
 		schema = []Setting{}
 	}
 	return AdminEntry{
-		Info:     m.Info,
-		Enabled:  h.Registry.Enabled(r.Context(), m.Info.Identifier),
-		IconURL:  assetURL(e, m.Info.Icon),
-		HasUI:    m.Web.Script != "",
-		Schema:   schema,
-		Settings: h.Registry.Values(r.Context(), e, false),
+		Info:          m.Info,
+		Enabled:       h.Registry.SwitchedOn(r.Context(), m.Info.Identifier),
+		Permissions:   m.Permissions,
+		NeedsApproval: h.Registry.NeedsApproval(r.Context(), e),
+		IconURL:       assetURL(e, m.Info.Icon),
+		HasUI:         m.Web.Script != "",
+		Schema:        schema,
+		Settings:      h.Registry.Values(r.Context(), e, false),
 	}
 }
 
@@ -172,14 +187,32 @@ func (h *Handler) install(w http.ResponseWriter, r *http.Request) error {
 		return api.NewError(http.StatusRequestEntityTooLarge, "PayloadTooLargeHttpException",
 			fmt.Sprintf("Extension packages may be at most %d MiB.", MaxPackageSize>>20))
 	}
+	if r.URL.Query().Get("inspect") == "1" {
+		m, err := Inspect(bytes.NewReader(b), int64(len(b)))
+		if err != nil {
+			return api.Display("InvalidExtensionException", err.Error())
+		}
+		p := Preview{Info: m.Info, HasUI: m.Web.Script != "", Permissions: m.Permissions}
+		if old := h.Registry.Get(m.Info.Identifier); old != nil {
+			p.Installed = old.Manifest.Info.Version
+		}
+		api.WriteJSON(w, http.StatusOK, map[string]any{"data": p})
+		return nil
+	}
 	m, err := h.Registry.Install(bytes.NewReader(b), int64(len(b)))
 	if err != nil {
 		return api.Display("InvalidExtensionException", err.Error())
 	}
-	h.Log.Info("extension installed", "identifier", m.Info.Identifier, "version", m.Info.Version)
+	h.Log.Info("extension installed", "identifier", m.Info.Identifier, "version", m.Info.Version, "network", m.Permissions.Network)
 	e := h.Registry.Get(m.Info.Identifier)
 	if e == nil {
 		return api.ErrNotFound
+	}
+	// The admin saw the permissions in the upload dialog and accepted them.
+	if r.FormValue("approve") == "1" {
+		if err := h.Registry.Approve(r.Context(), e); err != nil {
+			return err
+		}
 	}
 	api.WriteJSON(w, http.StatusOK, map[string]any{"data": h.adminEntry(r, e)})
 	return nil
@@ -206,6 +239,14 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 				return validation("settings."+fe.Key, fmt.Sprintf("The %s setting %s.", fe.Key, fe.Err))
 			}
 			return err
+		}
+	}
+	if raw, ok := in["approve"]; ok {
+		if on, _ := raw.(bool); on {
+			if err := h.Registry.Approve(ctx, e); err != nil {
+				return err
+			}
+			h.Log.Info("extension permissions approved", "identifier", e.Manifest.Info.Identifier, "network", e.Manifest.Permissions.Network)
 		}
 	}
 	if raw, ok := in["enabled"]; ok {

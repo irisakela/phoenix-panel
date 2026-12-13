@@ -13,6 +13,10 @@
 # When run in a terminal it asks what to do: install (or update), uninstall,
 # repair, install Wings on this server and connect it to the panel, or
 # install the public demo (only on the official demo server).
+#
+# Updates back up the binary and the database first and go back to the
+# previous version on their own if Phoenix does not start afterwards;
+# --rollback does the same by hand.
 # --install, --uninstall, --repair, --install-wings, --remove-wings and
 # --demo skip that question; without a terminal it installs.
 #
@@ -178,6 +182,8 @@ Usage: install.sh [options]
                            (keeps the database)
   --repair                 reinstall the binary, rewrite the service, fix file
                            permissions, run migrations and restart Phoenix
+  --rollback               go back to the version before the last update
+                           (asks whether to restore its database backup too)
   --install-wings          install Wings on this server and connect it to the
                            installed panel (or repair it if it is connected)
   --remove-wings           remove Wings from this server (keeps Docker and
@@ -223,6 +229,7 @@ while [ $# -gt 0 ]; do
     --install) ACTION=install ;;
     --uninstall) ACTION=uninstall ;;
     --repair) ACTION=repair ;;
+    --rollback) ACTION=rollback ;;
     --install-wings) ACTION=wings ;;
     --remove-wings) ACTION=remove-wings ;;
     --demo) ACTION=install; DEMO=yes ;;
@@ -733,6 +740,8 @@ if [ "$ACTION" = uninstall ]; then
   info "Removing Phoenix"
   systemctl disable --now "$SERVICE" >/dev/null 2>&1 || true
   rm -f "/etc/systemd/system/$SERVICE.service" "$PREFIX/phoenix"
+  systemctl disable --now phoenix-update.path >/dev/null 2>&1 || true
+  rm -f /etc/systemd/system/phoenix-update.path /etc/systemd/system/phoenix-update.service /usr/local/lib/phoenix/run-update
   rm -f /etc/nginx/sites-enabled/phoenix.conf /etc/nginx/sites-available/phoenix.conf /etc/nginx/conf.d/phoenix.conf
   systemctl daemon-reload
   # Undo what an install on top of Pterodactyl switched off.
@@ -877,10 +886,96 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadOnlyPaths=$CONF_DIR
+# Uploaded extensions, and update requests from the admin Updates page.
+ReadWritePaths=$CONF_DIR/extensions $UPDATE_REQUEST_DIR
 
 [Install]
 WantedBy=multi-user.target
 EOF
+  install -d -m 0750 -o "$RUN_USER" -g "$RUN_USER" "$CONF_DIR/extensions"
+  setup_updater
+}
+
+# ---- Updates from the admin area ----
+#
+# The panel runs without root, so it cannot update itself. It drops the
+# version to install into $UPDATE_REQUEST_DIR; a systemd path unit notices
+# and starts phoenix-update.service, which runs this installer as root and
+# writes its progress to $UPDATE_STATUS_DIR for the Updates page to show.
+
+UPDATE_REQUEST_DIR="/var/lib/phoenix/update-request"
+UPDATE_STATUS_DIR="/var/lib/phoenix/update-status"
+UPDATER="/usr/local/lib/phoenix/run-update"
+
+setup_updater() {
+  install -d -m 0755 /var/lib/phoenix
+  install -d -m 0770 -o root -g "$RUN_USER" "$UPDATE_REQUEST_DIR"
+  install -d -m 0750 -o root -g "$RUN_USER" "$UPDATE_STATUS_DIR"
+  install -d -m 0755 "$(dirname "$UPDATER")"
+  cat >"$UPDATER" <<EOF
+#!/usr/bin/env bash
+# Runs an update the admin Updates page asked for. Written by install.sh.
+set -uo pipefail
+req="$UPDATE_REQUEST_DIR/request"
+out="$UPDATE_STATUS_DIR"
+if [ ! -f "\$req" ] || [ -L "\$req" ]; then
+  unlink "\$req" 2>/dev/null
+  exit 0
+fi
+ver=\$(head -c 64 "\$req" | tr -d '[:space:]')
+unlink "\$req"
+# The request comes from the panel's user: accept a version and nothing else.
+if ! printf '%s' "\$ver" | grep -Eq '^(latest|v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?)\$'; then
+  echo "refusing update request for version '\$ver'" >&2
+  exit 1
+fi
+status() { # status state [exit_code]
+  printf '{"state":"%s","version":"%s","started_at":"%s","finished_at":"%s","exit_code":%s}\n' \
+    "\$1" "\$ver" "\$started" "\${finished:-}" "\${2:-null}" >"\$out/status.json.tmp"
+  chmod 0640 "\$out/status.json.tmp"
+  chgrp $RUN_USER "\$out/status.json.tmp"
+  mv -f "\$out/status.json.tmp" "\$out/status.json"
+}
+started=\$(date -u +%Y-%m-%dT%H:%M:%SZ)
+: >"\$out/log"
+chmod 0640 "\$out/log"
+chgrp $RUN_USER "\$out/log"
+status running
+ref=main
+[ "\$ver" != latest ] && ref="\$ver"
+code=0
+if curl -fsSL "https://raw.githubusercontent.com/$REPO/\$ref/install.sh" -o "\$out/install.sh" >>"\$out/log" 2>&1; then
+  bash "\$out/install.sh" --install --yes --version "\$ver" </dev/null >>"\$out/log" 2>&1 || code=\$?
+else
+  echo "could not download the installer for \$ver" >>"\$out/log"
+  code=1
+fi
+finished=\$(date -u +%Y-%m-%dT%H:%M:%SZ)
+if [ "\$code" -eq 0 ]; then status succeeded 0; else status failed "\$code"; fi
+EOF
+  chmod 0755 "$UPDATER"
+  cat >/etc/systemd/system/phoenix-update.service <<EOF
+[Unit]
+Description=Phoenix update requested from the admin area
+
+[Service]
+Type=oneshot
+ExecStart=$UPDATER
+TimeoutStartSec=30min
+EOF
+  cat >/etc/systemd/system/phoenix-update.path <<EOF
+[Unit]
+Description=Watch for Phoenix update requests
+
+[Path]
+PathExists=$UPDATE_REQUEST_DIR/request
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  : >"$UPDATE_STATUS_DIR/enabled"
+  systemctl daemon-reload
+  systemctl enable --now phoenix-update.path >/dev/null 2>&1 || warn "could not start phoenix-update.path: updates from the admin area are off"
 }
 
 ensure_user() {
@@ -895,6 +990,109 @@ wait_healthy() { # wait_healthy port
     sleep 0.5
   done
   return 1
+}
+
+# ---- Updates with a way back ----
+#
+# An update keeps the previous binary and a database dump. When Phoenix does
+# not answer after the update, both are put back and the old version is
+# started again, so a bad release never leaves the panel down.
+
+BACKUP_DIR="/var/backups/phoenix"
+KEEP_BACKUPS=3
+
+db_dump_tool() { command -v mariadb-dump || command -v mysqldump || true; }
+db_client_tool() { command -v mariadb || command -v mysql || true; }
+
+# backup_database file: dumps the panel's database. Fails quietly (returns 1)
+# when there is no dump tool or the dump fails.
+backup_database() {
+  local tool out=$1
+  tool=$(db_dump_tool)
+  [ -n "$tool" ] || { warn "mysqldump is not installed: the database is not backed up before the update"; return 1; }
+  install -d -m 0700 "$BACKUP_DIR"
+  if MYSQL_PWD=$(env_value DB_PASSWORD "$ENV_FILE") "$tool" --single-transaction --quick --routines --no-tablespaces \
+      -h "$(env_value DB_HOST "$ENV_FILE")" -P "$(env_value DB_PORT "$ENV_FILE" | sed 's/^$/3306/')" \
+      -u "$(env_value DB_USERNAME "$ENV_FILE")" "$(env_value DB_DATABASE "$ENV_FILE")" 2>/dev/null | gzip >"$out.tmp" &&
+      [ -s "$out.tmp" ]; then
+    mv -f "$out.tmp" "$out"
+    chmod 0600 "$out"
+    # Keep the newest few.
+    find "$BACKUP_DIR" -maxdepth 1 -name 'phoenix-*.sql.gz' -printf '%T@ %p\n' | sort -rn | tail -n +$((KEEP_BACKUPS + 1)) | cut -d' ' -f2- | xargs -r rm -f
+    return 0
+  fi
+  rm -f "$out.tmp"
+  warn "the database backup failed: the update goes ahead without one"
+  return 1
+}
+
+restore_database() { # restore_database file
+  local tool
+  tool=$(db_client_tool)
+  [ -n "$tool" ] && [ -f "$1" ] || return 1
+  gunzip -c "$1" | MYSQL_PWD=$(env_value DB_PASSWORD "$ENV_FILE") "$tool" \
+    -h "$(env_value DB_HOST "$ENV_FILE")" -P "$(env_value DB_PORT "$ENV_FILE" | sed 's/^$/3306/')" \
+    -u "$(env_value DB_USERNAME "$ENV_FILE")" "$(env_value DB_DATABASE "$ENV_FILE")"
+}
+
+panel_port() {
+  local listen
+  listen=$(env_value PHOENIX_LISTEN "$ENV_FILE")
+  listen=${listen##*:}
+  echo "${listen:-8080}"
+}
+
+# rollback_update dump: puts the previous binary (and database, when there is
+# a dump) back and restarts.
+rollback_update() {
+  local dump=$1
+  [ -x "$PREFIX/phoenix.previous" ] || { warn "there is no previous version to go back to"; return 1; }
+  warn "Going back to the previous version"
+  systemctl stop "$SERVICE" 2>/dev/null || true
+  cp -fp "$PREFIX/phoenix.previous" "$PREFIX/phoenix"
+  if [ -n "$dump" ]; then
+    if restore_database "$dump"; then
+      info "Restored the database from $dump"
+    else
+      warn "could not restore the database from $dump"
+    fi
+  fi
+  systemctl restart "$SERVICE"
+  wait_healthy "$(panel_port)"
+}
+
+update_install() {
+  local stamp dump=""
+  stamp=$(date +%Y%m%d-%H%M%S)
+  cp -fp "$PREFIX/phoenix" "$PREFIX/phoenix.previous"
+  info "Backing up the database"
+  if backup_database "$BACKUP_DIR/phoenix-$stamp.sql.gz"; then
+    dump="$BACKUP_DIR/phoenix-$stamp.sql.gz"
+    ok "Database saved to $dump"
+  fi
+  install_binary
+  chown root:"$RUN_USER" "$ENV_FILE" 2>/dev/null || true
+  # Older installs lack the Updates page's helper and writable folders.
+  write_service
+  systemctl daemon-reload
+  if ! phx migrate; then
+    warn "The database migrations failed"
+    if rollback_update "$dump"; then
+      die "the update was undone and the previous version is running again; see the error above"
+    fi
+    die "the update failed and the previous version did not start; see 'journalctl -u $SERVICE -n 50'"
+  fi
+  nginx_add_collab
+  systemctl restart "$SERVICE"
+  if ! wait_healthy "$(panel_port)"; then
+    warn "Phoenix did not answer on port $(panel_port) after the update"
+    journalctl -u "$SERVICE" -n 20 --no-pager 2>/dev/null || true
+    if rollback_update "$dump"; then
+      die "the update was undone and the previous version is running again"
+    fi
+    die "the update failed and the previous version did not start; see 'journalctl -u $SERVICE -n 50'"
+  fi
+  ok "Phoenix updated and restarted"
 }
 
 disable_pterodactyl() {
@@ -963,6 +1161,22 @@ fi
 
 # ---- Repair ----
 
+if [ "$ACTION" = rollback ]; then
+  [ -x "$PREFIX/phoenix.previous" ] || die "there is no previous version to go back to"
+  latest=$(find "$BACKUP_DIR" -maxdepth 1 -name 'phoenix-*.sql.gz' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n1 | cut -d' ' -f2-)
+  restore=""
+  if [ -n "$latest" ]; then
+    ans=""
+    yes_no ans "Also restore the database from $latest? Changes made since then are lost" no
+    [ "$ans" = yes ] && restore=$latest
+  fi
+  if rollback_update "$restore"; then
+    ok "The previous version of Phoenix is running again"
+    exit 0
+  fi
+  die "the previous version did not start; see 'journalctl -u $SERVICE -n 50'"
+fi
+
 if [ "$ACTION" = repair ]; then
   [ -f "$ENV_FILE" ] || die "Phoenix is not installed here ($ENV_FILE is missing); choose Install instead"
   info "Repairing Phoenix"
@@ -1009,12 +1223,7 @@ fi
 
 if [ -n "$HAD_BINARY" ] && [ -f "$ENV_FILE" ] && [ -z "$MODE" ]; then
   info "Phoenix is already installed: updating it"
-  install_binary
-  chown root:"$RUN_USER" "$ENV_FILE" 2>/dev/null || true
-  phx migrate
-  nginx_add_collab
-  systemctl restart "$SERVICE"
-  ok "Phoenix updated and restarted"
+  update_install
   [ "$DEMO" = yes ] && setup_demo
   exit 0
 fi

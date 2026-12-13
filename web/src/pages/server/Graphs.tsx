@@ -5,7 +5,7 @@ import { Card, ErrorText, Loading } from '../../components/ui'
 import { useQuery } from '../../lib/api'
 import { bytes } from '../../lib/format'
 import { useServer } from './context'
-import { useConsole, type Stats } from './Console'
+import { useConsole, type Stats } from './useConsole'
 
 // Resource graphs: the history the panel records (phoenix_server_stats)
 // plus, on the 1 hour view, live points from the Wings websocket.

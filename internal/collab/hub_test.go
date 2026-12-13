@@ -214,12 +214,29 @@ func TestCompaction(t *testing.T) {
 	}
 	alice.write(websocket.MessageBinary, []byte{msgSync, 0xee}) // arrives after the request
 	alice.write(websocket.MessageBinary, []byte{msgSnapshot, 0xaa, 0xbb})
+	// The hub reads alice's messages on its own goroutine: wait until it has
+	// taken the snapshot before bob joins, or bob gets the uncompacted log.
+	compacted := func() bool {
+		hub.mu.Lock()
+		rm := hub.rooms["srv:/file.txt"]
+		hub.mu.Unlock()
+		if rm == nil {
+			return false
+		}
+		rm.mu.Lock()
+		defer rm.mu.Unlock()
+		return rm.compact == nil && len(rm.log) == 2
+	}
+	for deadline := time.Now().Add(5 * time.Second); !compacted(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the hub never took the snapshot")
+		}
+	}
 	bob := dial(t, srv, "bob")
 	_, updates := bob.join()
 	if len(updates) != 2 || !bytes.Equal(updates[0], []byte{0xaa, 0xbb}) || !bytes.Equal(updates[1], []byte{0xee}) {
 		t.Fatalf("after compaction: %v", updates)
 	}
-	_ = hub
 }
 
 func TestOtherOriginRefused(t *testing.T) {

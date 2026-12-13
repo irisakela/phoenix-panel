@@ -50,7 +50,11 @@
     "eventNames": {
       "crash": "Crashes",
       "usage": "High CPU, memory or disk use",
-      "node": "Node offline and back online"
+      "node": "Node offline and back online",
+      "power": "Server started, stopped, restarted or killed",
+      "backup": "Backups and restores finishing or failing",
+      "access": "Subusers added, changed or removed",
+      "changes": "Reinstalls, startup, name and version changes"
     },
     "thresholds": "Usage thresholds",
     "thresholdsHint": "Percent of the server's limit. Leave empty to use the panel default ({{cpu}}% CPU, {{memory}}% memory, {{disk}}% disk).",
@@ -72,8 +76,12 @@
       "high_usage": "High usage",
       "node_offline": "Node offline",
       "node_online": "Node online",
-      "test": "Test"
-    }
+      "test": "Test",
+      "server_activity": "Activity"
+    },
+    "secret": "Signing secret",
+    "secretHint": "JSON requests carry X-Phoenix-Timestamp and X-Phoenix-Signature: sha256= and the HMAC-SHA256 of \"<timestamp>.<body>\" with this secret. Check it to know a request came from this panel.",
+    "secretAfterSave": "Shown after you save the webhook."
   },
   "settings": {
     "section": "Graphs & alerts",

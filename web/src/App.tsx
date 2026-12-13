@@ -21,6 +21,8 @@ const AdminLocations = lazy(() => import('./pages/admin/Locations').then((m) => 
 const AdminNests = lazy(() => import('./pages/admin/Nests').then((m) => ({ default: m.AdminNests })))
 const AdminNodes = lazy(() => import('./pages/admin/Nodes').then((m) => ({ default: m.AdminNodes })))
 const AdminNodeView = lazy(() => import('./pages/admin/Nodes').then((m) => ({ default: m.AdminNodeView })))
+const AdminUpdates = lazy(() => import('./pages/admin/Updates').then((m) => ({ default: m.AdminUpdates })))
+const AdminSetup = lazy(() => import('./pages/admin/Setup').then((m) => ({ default: m.AdminSetup })))
 const AdminOverview = lazy(() => import('./pages/admin/Overview').then((m) => ({ default: m.AdminOverview })))
 const AdminServers = lazy(() => import('./pages/admin/Servers').then((m) => ({ default: m.AdminServers })))
 const AdminServerView = lazy(() => import('./pages/admin/Servers').then((m) => ({ default: m.AdminServerView })))
@@ -126,6 +128,8 @@ const router = createBrowserRouter([
           { path: 'settings', element: <AdminSettings /> },
           { path: 'extensions', element: <AdminExtensions /> },
           { path: 'extensions/:extensionId', element: <AdminExtensionView /> },
+          { path: 'updates', element: <AdminUpdates /> },
+          { path: 'setup', element: <AdminSetup /> },
         ],
       },
       { path: 'ext/:ext/*', element: <ExtensionPage area="dashboard" /> },

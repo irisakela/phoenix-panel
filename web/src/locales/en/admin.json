@@ -12,7 +12,8 @@
     "mounts": "Mounts",
     "api": "API keys",
     "extensions": "Extensions",
-    "settings": "Settings"
+    "settings": "Settings",
+    "updates": "Updates"
   },
   "overview": {
     "system": "System",
@@ -22,7 +23,8 @@
     "updateAvailable": "Phoenix {{latest}} is available. You are running {{current}}.",
     "updateCommand": "Update: run the installer again",
     "releaseNotes": "Release notes",
-    "upToDate": "Up to date"
+    "upToDate": "Up to date",
+    "updateNow": "Update now"
   },
   "users": {
     "title": "Users",
@@ -502,6 +504,75 @@
     "publicHint": "Visible to every visitor.",
     "save": "Save settings",
     "saved": "Settings saved. Reload the page to apply them.",
-    "reloadToSee": "Reload the page to load this extension's interface."
+    "reloadToSee": "Reload the page to load this extension's interface.",
+    "reviewTitle": "Install {{name}}?",
+    "replaces": "replaces {{version}}",
+    "install": "Install",
+    "cancel": "Cancel",
+    "permScript": "Runs its own code on every page, for every visitor, with that visitor's access to the panel.",
+    "permNetwork": "May send data to these sites outside the panel:",
+    "permNoNetwork": "Cannot contact sites outside the panel.",
+    "needsApproval": "Waiting for approval",
+    "approvalNeeded": "This extension asks for permissions that have not been approved, so it is not running.",
+    "approve": "Review and approve",
+    "approveTitle": "Approve {{name}}?"
+  },
+  "updates": {
+    "title": "Updates",
+    "current": "Running",
+    "latest": "Latest release",
+    "how": "Phoenix backs up its database, installs the release and restarts. If the new version does not start, it goes back to this one on its own. The panel is unavailable for a few seconds while it restarts.",
+    "install": "Update to {{version}}",
+    "reinstall": "Reinstall latest",
+    "latestName": "the latest release",
+    "confirmTitle": "Update to {{version}}?",
+    "confirmBody": "Phoenix will back up the database, install the update and restart. Running game servers are not affected.",
+    "confirm": "Update",
+    "unsupported": "Updates from this page are not set up on this server (they need the Linux installer). Run the installer again as root to update, which also sets this page up:",
+    "lastRun": "Last update",
+    "queued": "Queued",
+    "state": {
+      "running": "Running",
+      "succeeded": "Done",
+      "failed": "Failed"
+    },
+    "started": "started {{when}}",
+    "finished": "finished {{when}}",
+    "waiting": "Waiting for the updater to start…",
+    "restarting": "Phoenix is restarting. This page reconnects on its own.",
+    "failed": "The update failed. Phoenix kept or went back to the previous version; the log below says why.",
+    "reloadHint": "The update finished. Reload to use the new version.",
+    "reload": "Reload"
+  },
+  "setup": {
+    "title": "Set up Phoenix",
+    "intro": "A few steps to get the panel ready. You can skip any of them and change everything later in Settings.",
+    "stepN": "Step {{n}}",
+    "steps": {
+      "name": "Name your panel",
+      "mail": "Email",
+      "node": "First node",
+      "done": "Finish"
+    },
+    "nameHint": "Shown in the browser tab, the sign-in page and emails.",
+    "saveNext": "Save and continue",
+    "next": "Continue",
+    "skip": "Skip for now",
+    "mailIntro": "Phoenix sends password resets and invitations by email. Enter your SMTP server and send yourself a test.",
+    "nodeIntro": "A node is a server running Wings, where game servers run.",
+    "nodeEasy": "Easiest: on the game server, run the installer and choose Wings. It creates the node here and connects it.",
+    "checkAgain": "Check again",
+    "nodeManual": "Or add it by hand: create a location, then the node, then run its auto-deploy command on the game server.",
+    "locationHint": "A short name such as main or eu.",
+    "nodeReady_one": "You have a node. Game servers can be created on it.",
+    "nodeReady_other": "You have {{count}} nodes. Game servers can be created on them.",
+    "manageNodes": "Manage nodes",
+    "ready": "Ready",
+    "skipped": "Skipped",
+    "doneBody": "That's it. You can find all of these in the admin area later.",
+    "finish": "Finish setup",
+    "bannerTitle": "Finish setting up Phoenix",
+    "bannerBody": "Name the panel, set up email and add the node your game servers run on.",
+    "start": "Start setup"
   }
 }

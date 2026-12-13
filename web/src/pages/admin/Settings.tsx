@@ -168,7 +168,7 @@ function SettingsForm({ initial, languages }: { initial: Values; languages: stri
   )
 }
 
-function MailForm() {
+export function MailForm() {
   const { t } = useTranslation('admin')
   const q = useQuery<MailResponse>(`${P}/settings/mail`)
   if (!q.data) return q.error ? <ErrorText>{q.error.message}</ErrorText> : <Loading />

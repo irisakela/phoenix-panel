@@ -45,6 +45,7 @@
   },
   "console": {
     "connecting": "Connecting…",
+    "wingsUnreachable": "Can't reach Wings at {{host}}. Check that Wings is running, the port is open and its certificate is valid.",
     "unavailable": "The console is unavailable while the server is suspended, being transferred or its node is under maintenance.",
     "empty": "Waiting for output…",
     "placeholder": "Type a command…",

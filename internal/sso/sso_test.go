@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -259,5 +260,57 @@ func TestDisabledProvider(t *testing.T) {
 	}
 	if got := e.signIn(t, "/auth/sso/nope"); !strings.HasSuffix(got, "/auth/login?sso_error=unavailable") {
 		t.Fatalf("unknown: redirect = %q", got)
+	}
+}
+
+// With strict cookies the provider's redirect arrives without the session;
+// the panel reloads the callback from its own page, which sends it.
+func TestStrictCookieBounce(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if _, _, err := users.Create(ctx, e.db, users.CreateInput{Email: "lee@example.com", Username: "lee", Password: "password123", NameFirst: "Lee", NameLast: "Z"}); err != nil {
+		t.Fatal(err)
+	}
+	e.fake.user = map[string]any{"id": "444", "username": "lee", "email": "lee@example.com", "verified": true}
+	res, err := e.client.Get(e.panel.URL + "/auth/sso/discord")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	loc, _ := url.Parse(res.Header.Get("Location"))
+	q := url.Values{"code": {e.fake.code}, "state": {loc.Query().Get("state")}}
+	cbURL := e.panel.URL + "/auth/sso/discord/callback?" + q.Encode()
+
+	// No cookies: the browser left them off the cross-site redirect.
+	bare := &http.Client{CheckRedirect: e.client.CheckRedirect}
+	res, err = bare.Get(cbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := new(strings.Builder)
+	_, _ = io.Copy(body, res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || !strings.Contains(body.String(), resumeParam+"=1") {
+		t.Fatalf("bounce: status %d body %q", res.StatusCode, body)
+	}
+
+	// The reload from the panel's page carries the session and signs in.
+	res, err = e.client.Get(cbURL + "&" + resumeParam + "=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got := strings.TrimPrefix(res.Header.Get("Location"), e.panel.URL); got != "/" {
+		t.Fatalf("resume: redirect = %q", got)
+	}
+
+	// A resumed callback that still has no session fails instead of looping.
+	res, err = bare.Get(cbURL + "&" + resumeParam + "=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got := res.Header.Get("Location"); !strings.HasSuffix(got, "sso_error=state") {
+		t.Fatalf("no session after resume: redirect = %q", got)
 	}
 }

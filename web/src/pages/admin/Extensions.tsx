@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Select, SuccessText, Textarea, Toggle } from '../../components/ui'
+import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Select, SuccessText, Textarea, Toggle } from '../../components/ui'
 import { ExtensionBoundary } from '../../extensions/Slot'
 import { useExtensions } from '../../extensions/registry'
 import { api, useAction, useQuery } from '../../lib/api'
@@ -25,6 +25,19 @@ interface AdminExtension {
   has_ui: boolean
   schema: SettingDecl[]
   settings: Record<string, unknown>
+  permissions: Permissions
+  needs_approval: boolean
+}
+
+interface Permissions {
+  network: string[] | null
+}
+
+interface Preview {
+  info: AdminExtension['info']
+  has_ui: boolean
+  permissions: Permissions
+  installed?: string
 }
 
 interface ListResponse {
@@ -50,16 +63,32 @@ export function AdminExtensions() {
   const file = useRef<HTMLInputElement>(null)
   const [installed, setInstalled] = useState<string>()
 
+  const [pending, setPending] = useState<{ file: File; preview: Preview }>()
+
+  // Uploading first only reads the package, so the admin sees what it asks
+  // for before anything is installed.
   const onFile = async (f: File | undefined) => {
+    if (file.current) file.current.value = ''
     if (!f) return
     setInstalled(undefined)
     const form = new FormData()
     form.append('file', f)
+    await up.run(async () => {
+      const res = await upload<{ data: Preview }>(`${P}/extensions?inspect=1`, form)
+      setPending({ file: f, preview: res.data })
+    })
+  }
+
+  const install = async () => {
+    if (!pending) return
+    const form = new FormData()
+    form.append('file', pending.file)
+    form.append('approve', '1')
     const ok = await up.run(async () => {
       const res = await upload<{ data: AdminExtension }>(`${P}/extensions`, form)
       setInstalled(t('extensions.installed', { name: res.data.info.name, version: res.data.info.version }))
     })
-    if (file.current) file.current.value = ''
+    setPending(undefined)
     if (ok) await q.reload()
   }
 
@@ -91,6 +120,28 @@ export function AdminExtensions() {
           <SuccessText>{installed}</SuccessText>
         </div>
       </Card>
+
+      <Modal open={!!pending} title={t('extensions.reviewTitle', { name: pending?.preview.info.name ?? '' })} onClose={() => setPending(undefined)}>
+        {pending && (
+          <div className="space-y-4 text-sm">
+            <p className="text-zinc-400">
+              {pending.preview.info.version}
+              {pending.preview.info.author && ` · ${pending.preview.info.author}`}
+              {pending.preview.installed && ` · ${t('extensions.replaces', { version: pending.preview.installed })}`}
+            </p>
+            <PermissionList ui={pending.preview.has_ui} permissions={pending.preview.permissions} />
+            <ErrorText>{up.error}</ErrorText>
+            <div className="flex justify-end gap-2 max-sm:[&>*]:flex-1">
+              <Button variant="ghost" onClick={() => setPending(undefined)}>
+                {t('extensions.cancel')}
+              </Button>
+              <Button variant="primary" busy={up.busy} onClick={() => void install()}>
+                {t('extensions.install')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {exts.length === 0 ? (
         <div className="glass rounded-2xl">
@@ -135,6 +186,7 @@ function ExtensionCard({ ext, onChange }: { ext: AdminExtension; onChange: () =>
             </Link>
             <Badge>{ext.info.version}</Badge>
             {!ext.enabled && <Badge tone="amber">{t('extensions.disabled')}</Badge>}
+            {ext.enabled && ext.needs_approval && <Badge tone="red">{t('extensions.needsApproval')}</Badge>}
           </div>
           <p className="mt-0.5 font-mono text-xs text-zinc-500">
             {id}
@@ -143,6 +195,7 @@ function ExtensionCard({ ext, onChange }: { ext: AdminExtension; onChange: () =>
           {ext.info.description && <p className="mt-2 line-clamp-3 text-sm text-zinc-400">{ext.info.description}</p>}
         </div>
       </div>
+      {ext.needs_approval && <Approval ext={ext} onChange={onChange} />}
       <ErrorText>{a.error}</ErrorText>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
         <Toggle
@@ -228,6 +281,54 @@ export function AdminExtensionView() {
           onConfirm={async () => {
             await api.del(`${P}/extensions/${ext.info.identifier}`)
             navigate('/admin/extensions')
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** What an extension can do, shown before it is installed or approved. */
+function PermissionList({ ui, permissions }: { ui: boolean; permissions: Permissions }) {
+  const { t } = useTranslation('admin')
+  const network = permissions.network ?? []
+  return (
+    <ul className="space-y-2 text-zinc-300">
+      {ui && <li>• {t('extensions.permScript')}</li>}
+      {network.length > 0 ? (
+        <li>
+          • {t('extensions.permNetwork')}
+          <ul className="mt-1 ms-4 space-y-0.5">
+            {network.map((o) => (
+              <li key={o} className="font-mono text-xs text-amber-200">
+                {o}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ) : (
+        <li>• {t('extensions.permNoNetwork')}</li>
+      )}
+    </ul>
+  )
+}
+
+/** Shown while an extension asks for permissions nobody approved yet. */
+function Approval({ ext, onChange }: { ext: AdminExtension; onChange: () => Promise<void> }) {
+  const { t } = useTranslation('admin')
+  return (
+    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+      <p className="mb-2 text-amber-200">{t('extensions.approvalNeeded')}</p>
+      <PermissionList ui={ext.has_ui} permissions={ext.permissions} />
+      <div className="mt-3 flex justify-end">
+        <ConfirmButton
+          variant="primary"
+          label={t('extensions.approve')}
+          title={t('extensions.approveTitle', { name: ext.info.name })}
+          body={t('extensions.trust')}
+          onConfirm={async () => {
+            await api.patch(`${P}/extensions/${ext.info.identifier}`, { approve: true })
+            await onChange()
           }}
         />
       </div>

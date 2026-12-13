@@ -29,6 +29,7 @@ export function AdminLayout() {
           { to: '/admin/domains', label: td('tabs.admin') },
           { to: '/admin/api', label: t('tabs.api') },
           { to: '/admin/extensions', label: t('tabs.extensions') },
+          { to: '/admin/updates', label: t('tabs.updates') },
           { to: '/admin/settings', label: t('tabs.settings') },
         ]}
       />

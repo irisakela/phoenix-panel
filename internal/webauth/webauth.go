@@ -70,7 +70,7 @@ type Handler struct {
 // Routes registers the routes of routes/auth.php. The session middleware
 // must already be applied.
 func (h *Handler) Routes(r chi.Router) {
-	h.routeLimiter = &api.RateLimiter{Limit: 10, Period: time.Minute, Key: auth.ClientIP,
+	h.routeLimiter = &api.RateLimiter{Name: "auth-route", Limit: 10, Period: time.Minute, Key: auth.ClientIP,
 		LimitFor: func(r *http.Request) int {
 			if r.URL.Path == "/auth/password" {
 				return 2
@@ -78,7 +78,7 @@ func (h *Handler) Routes(r chi.Router) {
 			return 10
 		}}
 	// ThrottlesLogins: 5 attempts, 1 minute.
-	h.attempts = &api.Attempts{Max: 5, Decay: time.Minute}
+	h.attempts = &api.Attempts{Name: "login", Max: 5, Decay: time.Minute}
 	w := func(f api.HandlerFunc) http.HandlerFunc { return api.Wrap(h.Log, f) }
 
 	r.Post("/logout", w(h.logout))

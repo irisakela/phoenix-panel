@@ -202,7 +202,7 @@ func (a *access) can(permission string) bool {
 func (s *Service) init() {
 	s.once.Do(func() {
 		// Like SFTP: five wrong passwords a minute per user and address.
-		s.attempts = &api.Attempts{Max: 5, Decay: time.Minute}
+		s.attempts = &api.Attempts{Name: "drive-login", Max: 5, Decay: time.Minute}
 	})
 }
 

@@ -32,9 +32,11 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
+	"github.com/sylphiras/phoenix-panel/internal/metrics"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
+	"github.com/sylphiras/phoenix-panel/internal/passkeys"
 	"github.com/sylphiras/phoenix-panel/internal/remote"
 	"github.com/sylphiras/phoenix-panel/internal/s3"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
@@ -75,13 +77,17 @@ type Server struct {
 	domains    *domains.Service
 	drive      *drive.Service
 	sso        *sso.Handler
+	passkeys   *passkeys.Handler
 	exts       *extensions.Handler
+
+	csp     cspCache
+	metrics *metrics.Metrics
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
 // need it.
 func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
-	s := &Server{cfg: cfg, db: db, log: log}
+	s := &Server{cfg: cfg, db: db, log: log, metrics: &metrics.Metrics{DB: db, Token: cfg.MetricsToken, Log: log}}
 	demo.Configure(cfg.Demo.Enabled, cfg.Demo.Username)
 	if db == nil {
 		return s
@@ -97,6 +103,9 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		users.Languages = langs
 	}
 	s.settings = settings.New(db)
+	if cfg.RateLimitStore != "memory" {
+		api.Limits = &api.DBLimits{DB: db, Log: log}
+	}
 	reg := &extensions.Registry{Dir: cfg.ExtensionsDir, Settings: s.settings}
 	if err := reg.Load(); err != nil {
 		log.Error("reading the extensions folder failed", "dir", cfg.ExtensionsDir, "error", err)
@@ -122,7 +131,8 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		s.backups.S3 = &s3.Client{Cfg: s3.Config{Region: cfg.S3Region, Key: cfg.S3Key, Secret: cfg.S3Secret, Bucket: cfg.S3Bucket,
 			Endpoint: cfg.S3Endpoint, PathStyle: cfg.S3PathStyle, Accelerate: cfg.S3Accelerate, StorageClass: cfg.S3StorageClass}}
 	}
-	s.alerts = &alerts.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, AppName: appName}
+	s.alerts = &alerts.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, AppName: appName, SigningKey: []byte(cfg.AppKey)}
+	s.activity.OnLog = s.alerts.OnActivity
 	s.nodeHealth = &nodehealth.Monitor{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnCheck: s.alerts.OnNodeCheck}
 	s.stats = &stats.Collector{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnSamples: s.alerts.OnSamples}
 	s.versions = &mcversions.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,
@@ -130,6 +140,7 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.domains = &domains.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, HTTPS: cfg.TLS.ACME}
 	s.drive = &drive.Service{DB: db, Settings: s.settings, Wings: s.wings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
+	s.passkeys = &passkeys.Handler{DB: db, Activity: s.activity, Log: log, AppURL: cfg.AppURL, AppName: cfg.AppName, UserView: webauth.VueUser}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
 		return err
@@ -196,8 +207,8 @@ func (s *Server) revokeUser(ctx context.Context, userID uint32) {
 	}
 }
 
-func (s *Server) rateLimiter(limit int) *api.RateLimiter {
-	return &api.RateLimiter{Limit: limit, Period: time.Minute, Key: func(r *http.Request) string {
+func (s *Server) rateLimiter(name string, limit int) *api.RateLimiter {
+	return &api.RateLimiter{Name: name, Limit: limit, Period: time.Minute, Key: func(r *http.Request) string {
 		if p := auth.FromContext(r.Context()); p != nil {
 			return p.User.UUID
 		}
@@ -264,13 +275,17 @@ func (s *Server) routes() http.Handler {
 	r.Use(middleware.RealIP)
 	r.Use(s.requestLogger)
 	r.Use(middleware.Recoverer)
+	r.Use(s.metrics.Middleware)
 	r.Use(middleware.Compress(5))
-	r.Use(securityHeaders)
+	r.Use(s.securityHeaders)
 	if s.sso != nil && s.sessions != nil {
 		// SSO callbacks can be configured at any path, so they are
 		// matched before routing.
 		r.Use(s.sso.Intercept(s.sessions.Middleware()))
 	}
+	// Prometheus scrapes /metrics with PHOENIX_METRICS_TOKEN as a bearer
+	// token; without the variable it is not found.
+	r.Get("/metrics", s.metrics.ServeHTTP)
 
 	r.Route("/api", func(r chi.Router) {
 		r.Route("/phoenix", func(r chi.Router) {
@@ -282,7 +297,7 @@ func (s *Server) routes() http.Handler {
 			if s.auth != nil {
 				adm := &admin.Handler{DB: s.db, Enc: s.enc, Log: s.log, Cfg: s.cfg, Settings: s.settings, Mailer: s.mailer, Wings: s.wings}
 				r.Route("/admin", func(r chi.Router) {
-					r.Use(s.statefulSession, s.auth.Middleware, admin.RequireSessionOrApplicationKey, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
+					r.Use(s.statefulSession, s.auth.Middleware, admin.RequireSessionOrApplicationKey, s.rateLimiter("application", s.cfg.ApplicationRateLimit).Middleware)
 					adm.Routes(r)
 					s.exts.AdminRoutes(r)
 					r.Route("/nodes/health", s.nodeHealth.AdminRoutes)
@@ -292,9 +307,10 @@ func (s *Server) routes() http.Handler {
 					r.Route("/domains", s.domains.AdminRoutes)
 				})
 				r.Group(func(r chi.Router) {
-					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter(s.cfg.ClientRateLimit).Middleware)
+					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter("client", s.cfg.ClientRateLimit).Middleware)
 					r.Route("/nodes/health", s.nodeHealth.Routes)
 					r.Route("/account/sso", s.sso.AccountRoutes)
+					r.Route("/account/passkeys", s.passkeys.AccountRoutes)
 				})
 			}
 		})
@@ -309,14 +325,14 @@ func (s *Server) routes() http.Handler {
 				if s.sessions != nil {
 					r.Use(s.statefulSession)
 				}
-				r.Use(s.auth.Middleware, auth.RequireAdmin, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
+				r.Use(s.auth.Middleware, auth.RequireAdmin, s.rateLimiter("phoenix-admin", s.cfg.ApplicationRateLimit).Middleware)
 				app.Routes(r)
 			})
 		}
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter("phoenix-client", s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
@@ -354,6 +370,7 @@ func (s *Server) routes() http.Handler {
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(s.sessions.Middleware())
 		s.sso.Routes(r)
+		s.passkeys.Routes(r, (&api.RateLimiter{Name: "passkey", Limit: 10, Period: time.Minute, Key: auth.ClientIP}).Middleware)
 		(&webauth.Handler{
 			DB: s.db, Enc: s.enc, Settings: s.settings, Activity: s.activity, Notify: s.notify,
 			Sessions: s.sessions, Log: s.log, AppURL: s.cfg.AppURL, TwoFactorWindow: s.cfg.TwoFactorWindow, Index: index,

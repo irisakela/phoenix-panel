@@ -81,9 +81,9 @@ func (h *Handler) w(f api.HandlerFunc) http.HandlerFunc { return api.Wrap(h.Log,
 // Routes registers the routes of routes/api-client.php. Authentication is
 // applied here because a few account routes skip the 2FA requirement.
 func (h *Handler) Routes(r chi.Router) {
-	h.emailLimiter = &api.Attempts{Max: 3, Decay: 24 * time.Hour}
+	h.emailLimiter = &api.Attempts{Name: "email-change", Max: 3, Decay: 24 * time.Hour}
 	// The bare "throttle" middleware: 60 requests a minute per user.
-	h.routeThrottle = &api.RateLimiter{Limit: 60, Period: time.Minute, Key: func(r *http.Request) string {
+	h.routeThrottle = &api.RateLimiter{Name: "client-route", Limit: 60, Period: time.Minute, Key: func(r *http.Request) string {
 		if p := auth.FromContext(r.Context()); p != nil {
 			return "u" + p.User.UUID
 		}
@@ -119,7 +119,7 @@ func (h *Handler) Routes(r chi.Router) {
 
 // resourceLimit is ResourceLimit::middleware(): a per-server throttle.
 func resourceLimit(name string, limit int, period time.Duration) func(http.Handler) http.Handler {
-	l := &api.RateLimiter{Limit: limit, Period: period, Key: func(r *http.Request) string { return name + ":" + srv(r).Server.UUID }}
+	l := &api.RateLimiter{Name: "resource", Limit: limit, Period: period, Key: func(r *http.Request) string { return name + ":" + srv(r).Server.UUID }}
 	return l.Middleware
 }
 

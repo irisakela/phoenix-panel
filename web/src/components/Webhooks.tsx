@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Select, Table, Td, Toggle } from './ui'
+import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Modal, Select, Table, Td, Toggle } from './ui'
 import { api, useAction, useQuery } from '../lib/api'
 import { dateTime, relative } from '../lib/format'
 
@@ -21,6 +21,7 @@ export interface Webhook {
   last_sent_at: string | null
   last_status: number | null
   last_error: string | null
+  secret?: string
 }
 
 interface Defaults {
@@ -46,7 +47,11 @@ const eventTone: Record<string, 'red' | 'amber' | 'green' | 'zinc'> = {
   node_offline: 'red',
   high_usage: 'amber',
   node_online: 'green',
+  server_activity: 'zinc',
 }
+
+/** Events a webhook can subscribe to, in the order the form shows them. */
+const EVENTS = ['crash', 'usage', 'node', 'power', 'backup', 'access', 'changes'] as const
 
 export function Webhooks({ endpoint, hint }: { endpoint: string; hint: string }) {
   const { t } = useTranslation('monitoring')
@@ -99,7 +104,7 @@ export function Webhooks({ endpoint, hint }: { endpoint: string; hint: string })
                         {t(`alerts.formats.${h.format}`)} · {h.url_hint}
                       </div>
                     </Td>
-                    <Td className="text-xs text-zinc-400">{h.events.map((e) => t(`alerts.eventNames.${e as 'crash'}`)).join(', ')}</Td>
+                    <Td className="text-xs text-zinc-400">{h.events.map((e) => t(`alerts.eventNames.${e as 'crash'}`, { defaultValue: e })).join(', ')}</Td>
                     <Td className="text-xs">
                       {h.last_sent_at ? (
                         <span className={h.last_error ? 'text-rose-300' : 'text-zinc-400'} title={h.last_error ?? dateTime(h.last_sent_at)}>
@@ -238,7 +243,7 @@ function Editor({
         <fieldset>
           <legend className="mb-2 text-sm text-zinc-300">{t('alerts.events')}</legend>
           <div className="space-y-2">
-            {(['crash', 'usage', 'node'] as const).map((e) => (
+            {EVENTS.map((e) => (
               <Toggle key={e} checked={events.includes(e)} onChange={(on) => toggle(e, on)} label={t(`alerts.eventNames.${e}`)} />
             ))}
           </div>
@@ -259,6 +264,11 @@ function Editor({
               </Field>
             </div>
           </fieldset>
+        )}
+        {format === 'json' && (
+          <Field label={t('alerts.secret')} hint={t('alerts.secretHint')}>
+            {hook?.secret ? <Copyable value={hook.secret} /> : <p className="text-xs text-zinc-500">{t('alerts.secretAfterSave')}</p>}
+          </Field>
         )}
         <Toggle checked={enabled} onChange={setEnabled} label={t('alerts.enabled')} />
         <ErrorText>{a.error}</ErrorText>

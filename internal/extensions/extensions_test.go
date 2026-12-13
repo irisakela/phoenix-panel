@@ -216,3 +216,64 @@ func TestBrokenFolderIsReported(t *testing.T) {
 		t.Fatalf("got %v %v", exts, broken)
 	}
 }
+
+const networkManifest = `info:
+  name: Stats
+  identifier: stats
+  version: 1.0.0
+web:
+  script: index.js
+permissions:
+  network: [https://API.example.com/, wss://live.example.com:8443, https://api.example.com]
+`
+
+func TestNetworkPermissionsNeedApproval(t *testing.T) {
+	for _, bad := range []string{"http://x.test", "https://x.test/path", "https://*.x.test", "javascript:alert(1)", "https://x.test 'unsafe-inline'"} {
+		if _, err := ParseManifest([]byte(strings.Replace(networkManifest, "https://api.example.com]", bad+"]", 1))); err == nil {
+			t.Errorf("origin %q was accepted", bad)
+		}
+	}
+	m, err := ParseManifest([]byte(networkManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(m.Permissions.Network, " "); got != "https://api.example.com wss://live.example.com:8443" {
+		t.Fatalf("network = %q", got)
+	}
+
+	ctx := context.Background()
+	st := memSettings{}
+	reg := &Registry{Dir: t.TempDir(), Settings: st}
+	pkg := pack(t, map[string]string{"extension.yml": networkManifest, "web/index.js": "export default () => ({})"})
+	prev, err := Inspect(bytes.NewReader(pkg), int64(len(pkg)))
+	if err != nil || prev.Info.Identifier != "stats" || len(prev.Permissions.Network) != 2 {
+		t.Fatalf("inspect = %+v, %v", prev, err)
+	}
+	if reg.Get("stats") != nil {
+		t.Fatal("inspect installed the extension")
+	}
+	if _, err := reg.Install(bytes.NewReader(pkg), int64(len(pkg))); err != nil {
+		t.Fatal(err)
+	}
+	e := reg.Get("stats")
+	if !reg.NeedsApproval(ctx, e) || reg.Enabled(ctx, "stats") || len(reg.NetworkOrigins(ctx)) != 0 {
+		t.Fatal("an unapproved extension runs")
+	}
+	if err := reg.Approve(ctx, e); err != nil {
+		t.Fatal(err)
+	}
+	if !reg.Enabled(ctx, "stats") || len(reg.NetworkOrigins(ctx)) != 2 {
+		t.Fatal("the approved extension does not run")
+	}
+
+	// An update that asks for a new origin waits for approval again.
+	more := strings.Replace(networkManifest, "1.0.0", "1.1.0", 1)
+	more = strings.Replace(more, "https://api.example.com]", "https://api.example.com, https://evil.example.net]", 1)
+	pkg = pack(t, map[string]string{"extension.yml": more, "web/index.js": "export default () => ({})"})
+	if _, err := reg.Install(bytes.NewReader(pkg), int64(len(pkg))); err != nil {
+		t.Fatal(err)
+	}
+	if reg.Enabled(ctx, "stats") || !reg.SwitchedOn(ctx, "stats") {
+		t.Fatal("an update with new permissions runs without approval")
+	}
+}

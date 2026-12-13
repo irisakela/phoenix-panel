@@ -39,7 +39,11 @@ type Entry struct {
 }
 
 // Logger writes entries.
-type Logger struct{ DB *sqlx.DB }
+type Logger struct {
+	DB *sqlx.DB
+	// OnLog, when set, is called after an entry was saved (for webhooks).
+	OnLog func(ctx context.Context, e *Entry)
+}
 
 // FromRequest starts an entry with the request IP, actor and API key filled
 // in, as ActivityLogService::getActivity does.
@@ -108,7 +112,13 @@ func (l *Logger) Log(ctx context.Context, e *Entry) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if l.OnLog != nil {
+		l.OnLog(ctx, e)
+	}
+	return nil
 }
 
 // WithRequestMetadata adds the request's IP and user agent as properties
