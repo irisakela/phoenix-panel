@@ -543,5 +543,36 @@
     "failed": "The update failed. Phoenix kept or went back to the previous version; the log below says why.",
     "reloadHint": "The update finished. Reload to use the new version.",
     "reload": "Reload"
+  },
+  "setup": {
+    "title": "Set up Phoenix",
+    "intro": "A few steps to get the panel ready. You can skip any of them and change everything later in Settings.",
+    "stepN": "Step {{n}}",
+    "steps": {
+      "name": "Name your panel",
+      "mail": "Email",
+      "node": "First node",
+      "done": "Finish"
+    },
+    "nameHint": "Shown in the browser tab, the sign-in page and emails.",
+    "saveNext": "Save and continue",
+    "next": "Continue",
+    "skip": "Skip for now",
+    "mailIntro": "Phoenix sends password resets and invitations by email. Enter your SMTP server and send yourself a test.",
+    "nodeIntro": "A node is a server running Wings, where game servers run.",
+    "nodeEasy": "Easiest: on the game server, run the installer and choose Wings. It creates the node here and connects it.",
+    "checkAgain": "Check again",
+    "nodeManual": "Or add it by hand: create a location, then the node, then run its auto-deploy command on the game server.",
+    "locationHint": "A short name such as main or eu.",
+    "nodeReady_one": "You have a node. Game servers can be created on it.",
+    "nodeReady_other": "You have {{count}} nodes. Game servers can be created on them.",
+    "manageNodes": "Manage nodes",
+    "ready": "Ready",
+    "skipped": "Skipped",
+    "doneBody": "That's it. You can find all of these in the admin area later.",
+    "finish": "Finish setup",
+    "bannerTitle": "Finish setting up Phoenix",
+    "bannerBody": "Name the panel, set up email and add the node your game servers run on.",
+    "start": "Start setup"
   }
 }

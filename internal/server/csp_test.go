@@ -63,3 +63,19 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Error("HSTS on http, or CSP while turned off")
 	}
 }
+
+// Building the full router (with the database, so every feature is on)
+// catches middleware added after a route, which chi refuses at start-up.
+func TestRoutesWithDatabase(t *testing.T) {
+	db := testdb.Open(t, "routes")
+	key := "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	s := New(&config.Config{AppName: "Phoenix", AppURL: "http://panel.test", AppKey: key, MetricsToken: "t", CSP: true}, db, testdb.Log())
+	h := s.Routes()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	req.Header.Set("Authorization", "Bearer t")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "phoenix_build_info") {
+		t.Fatalf("/metrics: %d %s", rec.Code, rec.Body.String())
+	}
+}

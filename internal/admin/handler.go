@@ -84,6 +84,8 @@ func (h *Handler) Routes(r chi.Router) {
 
 	r.Get("/version", w(h.versionInfo))
 	r.Get("/updates", w(h.updateStatus))
+	r.Get("/setup", w(h.getSetup))
+	r.Post("/setup/done", w(h.finishSetup))
 	r.Post("/updates", w(h.requestUpdate))
 	r.Post("/nodes/{node}/deploy-token", w(h.deployToken))
 

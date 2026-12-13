@@ -278,14 +278,14 @@ func (s *Server) routes() http.Handler {
 	r.Use(s.metrics.Middleware)
 	r.Use(middleware.Compress(5))
 	r.Use(s.securityHeaders)
-	// Prometheus scrapes /metrics with PHOENIX_METRICS_TOKEN as a bearer
-	// token; without the variable it is not found.
-	r.Get("/metrics", s.metrics.ServeHTTP)
 	if s.sso != nil && s.sessions != nil {
 		// SSO callbacks can be configured at any path, so they are
 		// matched before routing.
 		r.Use(s.sso.Intercept(s.sessions.Middleware()))
 	}
+	// Prometheus scrapes /metrics with PHOENIX_METRICS_TOKEN as a bearer
+	// token; without the variable it is not found.
+	r.Get("/metrics", s.metrics.ServeHTTP)
 
 	r.Route("/api", func(r chi.Router) {
 		r.Route("/phoenix", func(r chi.Router) {
