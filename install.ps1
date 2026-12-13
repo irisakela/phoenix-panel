@@ -303,6 +303,18 @@ function Install-Service {
     if ($LASTEXITCODE -ne 0) { Die "the service did not start; see $LogDir\phoenix.log and the Windows Event Log" }
 }
 
+# Test-PanelHealthy waits up to ten seconds for Phoenix to answer on the
+# port in its .env. Panels that serve https themselves are not checked.
+function Test-PanelHealthy {
+    $listen = (Select-String -Path $EnvFile -Pattern '^PHOENIX_LISTEN=(.*)$' | Select-Object -Last 1)
+    $p = if ($listen) { ($listen.Matches[0].Groups[1].Value.Trim('"') -split ':')[-1] } else { "8080" }
+    if (Select-String -Path $EnvFile -Pattern '^PHOENIX_TLS_(ACME=true|CERT=.+)' -Quiet) { return $true }
+    for ($i = 0; $i -lt 20; $i++) {
+        try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$p/api/phoenix/health" -TimeoutSec 2 | Out-Null; return $true } catch { Start-Sleep -Milliseconds 500 }
+    }
+    return $false
+}
+
 # ---- Public demo ----
 
 # Creates the read-only demo account, switches demo mode on and restarts
@@ -359,10 +371,25 @@ if ($Action -eq "Repair") {
 
 if ($HadExe -and (Test-Path $EnvFile) -and -not $Mode) {
     Info "Phoenix is already installed: updating it"
+    # Keep the running version so a bad update can be undone.
+    $previous = "$Exe.previous"
+    Copy-Item $Exe $previous -Force
     Install-Binary
     Set-DataDirPermissions
-    Phx migrate
-    Install-Service
+    & $Exe -env $EnvFile migrate
+    $failed = if ($LASTEXITCODE -ne 0) { "the database migrations failed" } else { $null }
+    if (-not $failed) {
+        Install-Service
+        if (-not (Test-PanelHealthy)) { $failed = "Phoenix did not answer after the update" }
+    }
+    if ($failed) {
+        Warn "${failed}: going back to the previous version"
+        Stop-Service $ServiceName -Force -ErrorAction SilentlyContinue
+        Copy-Item $previous $Exe -Force
+        Start-Service $ServiceName -ErrorAction SilentlyContinue
+        if (Test-PanelHealthy) { Die "the update was undone and the previous version is running again; see $LogDir\phoenix.log" }
+        Die "the update failed and the previous version did not start; see $LogDir\phoenix.log"
+    }
     Ok "Phoenix updated and restarted"
     if ($Demo) { Setup-Demo }
     exit 0
