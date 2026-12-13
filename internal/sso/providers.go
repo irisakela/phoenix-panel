@@ -46,11 +46,13 @@ type Identity struct {
 var Providers = []*Provider{
 	{
 		ID: "discord", Name: "Discord",
-		AuthURL:   "https://discord.com/oauth2/authorize",
-		TokenURL:  "https://discord.com/api/oauth2/token",
-		UserURL:   "https://discord.com/api/users/@me",
-		Scopes:    []string{"identify", "email"},
-		extraAuth: url.Values{"prompt": {"consent"}},
+		AuthURL:  "https://discord.com/oauth2/authorize",
+		TokenURL: "https://discord.com/api/oauth2/token",
+		UserURL:  "https://discord.com/api/users/@me",
+		Scopes:   []string{"identify", "email"},
+		// "none" skips Discord's approval screen when the user already
+		// approved the panel once.
+		extraAuth: url.Values{"prompt": {"none"}},
 		identity:  discordIdentity,
 	},
 	{

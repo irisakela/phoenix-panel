@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"html"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -243,8 +245,15 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request, p *Provider) 
 	s := session.From(r)
 	var st state
 	ok := s.Get(stateKey, &st)
-	s.Forget(stateKey)
 	q := r.URL.Query()
+	if !ok && q.Get(resumeParam) == "" && q.Get("state") != "" {
+		// With SESSION_SAME_SITE=strict the browser leaves the session
+		// cookie off the provider's cross-site redirect. Reloading the
+		// callback from a page on this site sends it.
+		h.bounce(w, r)
+		return
+	}
+	s.Forget(stateKey)
 	if !ok || st.Provider != p.ID || st.Expires.Before(time.Now()) || q.Get("state") == "" || !hash.Equal(q.Get("state"), st.Value) {
 		h.fail(w, r, ok && st.Link, "state")
 		return
@@ -281,6 +290,22 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request, p *Provider) 
 		return
 	}
 	h.login(w, r, p, u)
+}
+
+// resumeParam marks a callback that was reloaded by bounce.
+const resumeParam = "phx_resume"
+
+// bounce answers with a page that loads the callback again from this site,
+// so cookies with SameSite=Strict are sent with it.
+func (h *Handler) bounce(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	q.Set(resumeParam, "1")
+	target := html.EscapeString(r.URL.Path + "?" + q.Encode())
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.WriteString(w, `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=`+target+`"><title>Signing in</title></head><body><p><a href="`+target+`">Continue signing in</a></p></body></html>`)
 }
 
 // Link is a row of phoenix_user_sso.
