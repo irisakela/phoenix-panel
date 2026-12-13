@@ -11,5 +11,5 @@
     var light = m === 'light' || (m === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
     d.classList.toggle('light', light)
     d.classList.toggle('dark', !light)
-  } catch (e) {}
+  } catch {}
 })()
