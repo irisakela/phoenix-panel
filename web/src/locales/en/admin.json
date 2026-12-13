@@ -502,6 +502,17 @@
     "publicHint": "Visible to every visitor.",
     "save": "Save settings",
     "saved": "Settings saved. Reload the page to apply them.",
-    "reloadToSee": "Reload the page to load this extension's interface."
+    "reloadToSee": "Reload the page to load this extension's interface.",
+    "reviewTitle": "Install {{name}}?",
+    "replaces": "replaces {{version}}",
+    "install": "Install",
+    "cancel": "Cancel",
+    "permScript": "Runs its own code on every page, for every visitor, with that visitor's access to the panel.",
+    "permNetwork": "May send data to these sites outside the panel:",
+    "permNoNetwork": "Cannot contact sites outside the panel.",
+    "needsApproval": "Waiting for approval",
+    "approvalNeeded": "This extension asks for permissions that have not been approved, so it is not running.",
+    "approve": "Review and approve",
+    "approveTitle": "Approve {{name}}?"
   }
 }

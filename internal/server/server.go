@@ -76,6 +76,8 @@ type Server struct {
 	drive      *drive.Service
 	sso        *sso.Handler
 	exts       *extensions.Handler
+
+	csp cspCache
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
@@ -265,7 +267,7 @@ func (s *Server) routes() http.Handler {
 	r.Use(s.requestLogger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Compress(5))
-	r.Use(securityHeaders)
+	r.Use(s.securityHeaders)
 	if s.sso != nil && s.sessions != nil {
 		// SSO callbacks can be configured at any path, so they are
 		// matched before routing.

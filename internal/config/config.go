@@ -85,6 +85,12 @@ type Config struct {
 	SessionLifetime time.Duration
 	SessionSecure   bool
 	SessionSameSite http.SameSite
+	// HSTS sends Strict-Transport-Security when APP_URL is https
+	// (PHOENIX_HSTS, default true).
+	HSTS bool
+	// CSP sends the panel's Content-Security-Policy (PHOENIX_CSP, default
+	// true). Turn it off only to debug a browser extension or proxy.
+	CSP bool
 	// TwoFactorWindow is APP_2FA_WINDOW: how many 30 second steps either
 	// side of now a TOTP code is accepted for.
 	TwoFactorWindow int64
@@ -226,6 +232,8 @@ func Load(envFile string) (*Config, error) {
 	default:
 		cfg.SessionSameSite = http.SameSiteLaxMode
 	}
+	cfg.HSTS = envBool("PHOENIX_HSTS", true)
+	cfg.CSP = envBool("PHOENIX_CSP", true)
 	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))
 	cfg.NewServerIdentifiers = envBool("PTERODACTYL_USE_SERVER_IDENTIFIERS", false)
 	cfg.HideAdminActivity = envBool("APP_ACTIVITY_HIDE_ADMIN", false)
