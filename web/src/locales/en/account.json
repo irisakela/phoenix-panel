@@ -74,5 +74,22 @@
   "appearance": {
     "title": "Appearance",
     "hint": "Choose a light or dark theme, or follow your device's setting. The choice is saved on this device."
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "hint": "Sign in with your fingerprint, face or device PIN instead of a password and two-factor code. Your password keeps working.",
+    "name": "Name",
+    "namePlaceholder": "For example: Work laptop",
+    "defaultName": "Passkey",
+    "add": "Add a passkey",
+    "addedDone": "Passkey added. You can now use it on the sign-in page.",
+    "added": "Added {{when}}",
+    "lastUsed": "last used {{when}}",
+    "neverUsed": "not used yet",
+    "remove": "Remove",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "You will no longer be able to sign in with this passkey. Also delete it from your device or password manager.",
+    "cancelled": "The passkey prompt was closed before it finished.",
+    "unsupported": "This browser does not support passkeys."
   }
 }

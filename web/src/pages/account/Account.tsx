@@ -33,6 +33,7 @@ import { HttpError } from '../../lib/http'
 import { ssoErrorKey, type SsoProvider } from '../../lib/sso'
 import { useUser } from '../../lib/user'
 import { SsoIcon } from '../../components/SsoIcon'
+import { Passkeys } from './Passkeys'
 
 export function AccountLayout() {
   const { t } = useTranslation('account')
@@ -140,6 +141,7 @@ export function AccountOverview() {
         </form>
       </Card>
       <TwoFactor />
+      <Passkeys />
       <SignInMethods />
       <Appearance />
     </div>

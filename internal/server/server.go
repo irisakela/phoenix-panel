@@ -35,6 +35,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
+	"github.com/sylphiras/phoenix-panel/internal/passkeys"
 	"github.com/sylphiras/phoenix-panel/internal/remote"
 	"github.com/sylphiras/phoenix-panel/internal/s3"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
@@ -75,6 +76,7 @@ type Server struct {
 	domains    *domains.Service
 	drive      *drive.Service
 	sso        *sso.Handler
+	passkeys   *passkeys.Handler
 	exts       *extensions.Handler
 
 	csp cspCache
@@ -135,6 +137,7 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.domains = &domains.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, HTTPS: cfg.TLS.ACME}
 	s.drive = &drive.Service{DB: db, Settings: s.settings, Wings: s.wings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
+	s.passkeys = &passkeys.Handler{DB: db, Activity: s.activity, Log: log, AppURL: cfg.AppURL, AppName: cfg.AppName, UserView: webauth.VueUser}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
 		return err
@@ -300,6 +303,7 @@ func (s *Server) routes() http.Handler {
 					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter("client", s.cfg.ClientRateLimit).Middleware)
 					r.Route("/nodes/health", s.nodeHealth.Routes)
 					r.Route("/account/sso", s.sso.AccountRoutes)
+					r.Route("/account/passkeys", s.passkeys.AccountRoutes)
 				})
 			}
 		})
@@ -359,6 +363,7 @@ func (s *Server) routes() http.Handler {
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(s.sessions.Middleware())
 		s.sso.Routes(r)
+		s.passkeys.Routes(r, (&api.RateLimiter{Name: "passkey", Limit: 10, Period: time.Minute, Key: auth.ClientIP}).Middleware)
 		(&webauth.Handler{
 			DB: s.db, Enc: s.enc, Settings: s.settings, Activity: s.activity, Notify: s.notify,
 			Sessions: s.sessions, Log: s.log, AppURL: s.cfg.AppURL, TwoFactorWindow: s.cfg.TwoFactorWindow, Index: index,

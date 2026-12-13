@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { AuthCard, buttonClass, FormMessage, inputClass } from '../components/AuthCard'
 import { SsoIcon } from '../components/SsoIcon'
 import { checkpoint, login, type LoginResult } from '../lib/auth'
+import { isCancelled, passkeysSupported, signInWithPasskey } from '../lib/passkey'
 import { recaptchaToken } from '../lib/recaptcha'
 import { useSite } from '../lib/site'
 import { ssoErrorKey } from '../lib/sso'
@@ -48,6 +49,16 @@ export function Login() {
       else setToken(result.confirmation_token)
     })
   }
+
+  const onPasskey = () =>
+    void run(async () => {
+      try {
+        finish(await signInWithPasskey())
+      } catch (e) {
+        if (isCancelled(e)) throw new Error(t('passkey.cancelled'))
+        throw e
+      }
+    })
 
   const onCheckpoint = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -144,6 +155,22 @@ export function Login() {
         <button type="submit" className={buttonClass} disabled={busy}>
           {busy ? t('working') : t('submit')}
         </button>
+        {passkeysSupported() && (
+          <button
+            type="button"
+            onClick={onPasskey}
+            disabled={busy}
+            className="flex items-center justify-center gap-2 rounded-xl border border-tint/10 bg-tint/[0.04] px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-tint/[0.08] disabled:opacity-60"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+              <circle cx="9" cy="8" r="4" />
+              <path d="M3 20a6 6 0 0 1 9.5-4.9" />
+              <circle cx="18" cy="13" r="2.5" />
+              <path d="M18 15.5V21m0-2h2" />
+            </svg>
+            {t('passkey.signIn')}
+          </button>
+        )}
         {error && <FormMessage kind="error">{error}</FormMessage>}
       </form>
     </AuthCard>
