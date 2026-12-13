@@ -99,6 +99,9 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		users.Languages = langs
 	}
 	s.settings = settings.New(db)
+	if cfg.RateLimitStore != "memory" {
+		api.Limits = &api.DBLimits{DB: db, Log: log}
+	}
 	reg := &extensions.Registry{Dir: cfg.ExtensionsDir, Settings: s.settings}
 	if err := reg.Load(); err != nil {
 		log.Error("reading the extensions folder failed", "dir", cfg.ExtensionsDir, "error", err)
@@ -198,8 +201,8 @@ func (s *Server) revokeUser(ctx context.Context, userID uint32) {
 	}
 }
 
-func (s *Server) rateLimiter(limit int) *api.RateLimiter {
-	return &api.RateLimiter{Limit: limit, Period: time.Minute, Key: func(r *http.Request) string {
+func (s *Server) rateLimiter(name string, limit int) *api.RateLimiter {
+	return &api.RateLimiter{Name: name, Limit: limit, Period: time.Minute, Key: func(r *http.Request) string {
 		if p := auth.FromContext(r.Context()); p != nil {
 			return p.User.UUID
 		}
@@ -284,7 +287,7 @@ func (s *Server) routes() http.Handler {
 			if s.auth != nil {
 				adm := &admin.Handler{DB: s.db, Enc: s.enc, Log: s.log, Cfg: s.cfg, Settings: s.settings, Mailer: s.mailer, Wings: s.wings}
 				r.Route("/admin", func(r chi.Router) {
-					r.Use(s.statefulSession, s.auth.Middleware, admin.RequireSessionOrApplicationKey, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
+					r.Use(s.statefulSession, s.auth.Middleware, admin.RequireSessionOrApplicationKey, s.rateLimiter("application", s.cfg.ApplicationRateLimit).Middleware)
 					adm.Routes(r)
 					s.exts.AdminRoutes(r)
 					r.Route("/nodes/health", s.nodeHealth.AdminRoutes)
@@ -294,7 +297,7 @@ func (s *Server) routes() http.Handler {
 					r.Route("/domains", s.domains.AdminRoutes)
 				})
 				r.Group(func(r chi.Router) {
-					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter(s.cfg.ClientRateLimit).Middleware)
+					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter("client", s.cfg.ClientRateLimit).Middleware)
 					r.Route("/nodes/health", s.nodeHealth.Routes)
 					r.Route("/account/sso", s.sso.AccountRoutes)
 				})
@@ -311,14 +314,14 @@ func (s *Server) routes() http.Handler {
 				if s.sessions != nil {
 					r.Use(s.statefulSession)
 				}
-				r.Use(s.auth.Middleware, auth.RequireAdmin, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
+				r.Use(s.auth.Middleware, auth.RequireAdmin, s.rateLimiter("phoenix-admin", s.cfg.ApplicationRateLimit).Middleware)
 				app.Routes(r)
 			})
 		}
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter("phoenix-client", s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)

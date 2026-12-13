@@ -72,11 +72,15 @@ type Config struct {
 	// PerScheduleTaskLimit is PTERODACTYL_PER_SCHEDULE_TASK_LIMIT.
 	PerScheduleTaskLimit int
 	// Hashids settings (HASHIDS_SALT, HASHIDS_LENGTH, HASHIDS_ALPHABET).
-	HashidsSalt          string
-	HashidsLength        int
-	HashidsAlphabet      string
-	ScheduleTaskLimit    int
-	ClientRateLimit      int
+	HashidsSalt       string
+	HashidsLength     int
+	HashidsAlphabet   string
+	ScheduleTaskLimit int
+	ClientRateLimit   int
+	// RateLimitStore is where rate limits are counted: "database"
+	// (default, shared and kept across restarts) or "memory"
+	// (PHOENIX_RATE_LIMIT_STORE).
+	RateLimitStore       string
 	ApplicationRateLimit int
 	BackupDriver         string
 
@@ -232,6 +236,7 @@ func Load(envFile string) (*Config, error) {
 	default:
 		cfg.SessionSameSite = http.SameSiteLaxMode
 	}
+	cfg.RateLimitStore = strings.ToLower(get("PHOENIX_RATE_LIMIT_STORE", "database"))
 	cfg.HSTS = envBool("PHOENIX_HSTS", true)
 	cfg.CSP = envBool("PHOENIX_CSP", true)
 	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))

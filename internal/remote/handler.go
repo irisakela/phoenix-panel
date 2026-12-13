@@ -55,7 +55,7 @@ func (h *Handler) w(f api.HandlerFunc) http.HandlerFunc { return api.Wrap(h.Log,
 
 // Routes registers routes/api-remote.php.
 func (h *Handler) Routes(r chi.Router) {
-	h.sftpAttempts = &api.Attempts{Max: 5, Decay: time.Minute}
+	h.sftpAttempts = &api.Attempts{Name: "sftp-login", Max: 5, Decay: time.Minute}
 	r.Group(func(r chi.Router) {
 		r.Use(h.authenticate)
 		r.Post("/sftp/auth", h.w(h.sftpAuth))
