@@ -12,7 +12,8 @@
     "mounts": "Mounts",
     "api": "API keys",
     "extensions": "Extensions",
-    "settings": "Settings"
+    "settings": "Settings",
+    "updates": "Updates"
   },
   "overview": {
     "system": "System",
@@ -22,7 +23,8 @@
     "updateAvailable": "Phoenix {{latest}} is available. You are running {{current}}.",
     "updateCommand": "Update: run the installer again",
     "releaseNotes": "Release notes",
-    "upToDate": "Up to date"
+    "upToDate": "Up to date",
+    "updateNow": "Update now"
   },
   "users": {
     "title": "Users",
@@ -514,5 +516,32 @@
     "approvalNeeded": "This extension asks for permissions that have not been approved, so it is not running.",
     "approve": "Review and approve",
     "approveTitle": "Approve {{name}}?"
+  },
+  "updates": {
+    "title": "Updates",
+    "current": "Running",
+    "latest": "Latest release",
+    "how": "Phoenix backs up its database, installs the release and restarts. If the new version does not start, it goes back to this one on its own. The panel is unavailable for a few seconds while it restarts.",
+    "install": "Update to {{version}}",
+    "reinstall": "Reinstall latest",
+    "latestName": "the latest release",
+    "confirmTitle": "Update to {{version}}?",
+    "confirmBody": "Phoenix will back up the database, install the update and restart. Running game servers are not affected.",
+    "confirm": "Update",
+    "unsupported": "Updates from this page are not set up on this server (they need the Linux installer). Run the installer again as root to update, which also sets this page up:",
+    "lastRun": "Last update",
+    "queued": "Queued",
+    "state": {
+      "running": "Running",
+      "succeeded": "Done",
+      "failed": "Failed"
+    },
+    "started": "started {{when}}",
+    "finished": "finished {{when}}",
+    "waiting": "Waiting for the updater to start…",
+    "restarting": "Phoenix is restarting. This page reconnects on its own.",
+    "failed": "The update failed. Phoenix kept or went back to the previous version; the log below says why.",
+    "reloadHint": "The update finished. Reload to use the new version.",
+    "reload": "Reload"
   }
 }

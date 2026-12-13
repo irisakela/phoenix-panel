@@ -27,7 +27,9 @@ export function AdminOverview() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ember-500/30 bg-ember-500/10 px-5 py-4 text-sm">
           <p className="text-zinc-200">{t('overview.updateAvailable', { latest: latest.latest, current: latest.current })}</p>
           <div className="flex items-center gap-4">
-            <code className="rounded-lg bg-black/30 px-2 py-1 text-xs text-zinc-300">{t('overview.updateCommand')}</code>
+            <Link to="/admin/updates" className="rounded-lg bg-ember-500/20 px-3 py-1 text-xs font-medium text-ember-300 hover:bg-ember-500/30">
+              {t('overview.updateNow')}
+            </Link>
             {latest.url && (
               <a href={latest.url} target="_blank" rel="noreferrer" className="text-ember-400 hover:underline">
                 {t('overview.releaseNotes')}

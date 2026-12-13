@@ -83,7 +83,11 @@ type Config struct {
 	RateLimitStore string
 	// MetricsToken turns on /metrics; scrapers send it as a bearer token
 	// (PHOENIX_METRICS_TOKEN).
-	MetricsToken         string
+	MetricsToken string
+	// UpdateDir holds update-request/ and update-status/, which the
+	// installer sets up so the admin Updates page can update Phoenix
+	// (PHOENIX_UPDATE_DIR, default /var/lib/phoenix).
+	UpdateDir            string
 	ApplicationRateLimit int
 	BackupDriver         string
 
@@ -241,6 +245,7 @@ func Load(envFile string) (*Config, error) {
 	}
 	cfg.RateLimitStore = strings.ToLower(get("PHOENIX_RATE_LIMIT_STORE", "database"))
 	cfg.MetricsToken = strings.TrimSpace(get("PHOENIX_METRICS_TOKEN", ""))
+	cfg.UpdateDir = get("PHOENIX_UPDATE_DIR", "/var/lib/phoenix")
 	cfg.HSTS = envBool("PHOENIX_HSTS", true)
 	cfg.CSP = envBool("PHOENIX_CSP", true)
 	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))
