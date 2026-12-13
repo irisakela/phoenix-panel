@@ -369,6 +369,7 @@
       "splitting": "Server splitting",
       "nodes": "Node health",
       "versions": "Version switcher",
+      "malware": "Malware scanning",
       "drive": "Mount as drive"
     },
     "appearance": {
@@ -467,6 +468,33 @@
       "enabled": "Allow switching versions",
       "catalog": "Version catalog URL",
       "catalogHint": "An MCJars-compatible versions API. Leave empty for the public one at versions.mcjars.app. Wings downloads the files, so nodes need internet access."
+    },
+    "malware": {
+      "title": "Malware scanning",
+      "hint": "Scans every file uploaded from the file manager before it reaches the node. Uploads then go through the panel instead of straight to Wings, and a file any engine flags is rejected and logged to the server's activity.",
+      "enabled": "Scan uploaded files",
+      "failClosed": "Block files that cannot be scanned",
+      "failClosedHint": "When an engine is unreachable or a file is over the size limit, the upload is refused. Turn off to let such files through unscanned (a warning is logged).",
+      "scanEdits": "Also scan files saved in the file editor",
+      "maxSize": "Largest file scanned",
+      "maxSizeHint": "MB. 0 means no limit. Keep it at or below clamd's StreamMaxLength.",
+      "bypass": "SFTP, remote URL downloads and files a server writes itself are not scanned. The node's upload size limit still applies.",
+      "clamHint": "Streams each file to a clamd daemon. Run clamd on the panel machine or anywhere the panel can reach.",
+      "clamAddress": "clamd address",
+      "clamAddressHint": "tcp://host:3310 or unix:///run/clamav/clamd.ctl",
+      "vtHint": "Looks each file's SHA-256 up in VirusTotal. Files are never sent to VirusTotal, so files it has not seen pass: use it alongside ClamAV.",
+      "apiKey": "API key",
+      "vtThreshold": "Detections to block",
+      "vtThresholdHint": "How many VirusTotal engines must flag a file.",
+      "httpTitle": "Custom scanner",
+      "httpHint": "POSTs each file to your own service, which answers {\"infected\": true|false, \"signature\": \"...\"}.",
+      "httpUrl": "Scanner URL",
+      "httpToken": "Bearer token",
+      "httpTokenHint": "Optional. Sent as Authorization: Bearer <token>.",
+      "testTitle": "Test the engines",
+      "test": "Run test",
+      "testHint": "Scans the harmless EICAR test file with each enabled engine, using the saved settings. Save first.",
+      "noEngines": "No engine is enabled and configured."
     },
     "drive": {
       "title": "Mount as drive",

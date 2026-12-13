@@ -8,6 +8,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button, Empty, ErrorText, Field, Input, Loading, Modal } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { bytes, relative } from '../../lib/format'
+import { upload as postForm } from '../../lib/http'
 import { useSite } from '../../lib/site'
 import { useServer } from './context'
 import { Breadcrumbs, join, type FileObject } from './fileShared'
@@ -86,9 +87,16 @@ export function Files() {
     const picked = Array.from(list ?? [])
     if (picked.length === 0) return
     return action.run(async () => {
-      const r = await api.get<Item<{ url: string }>>(`${base}/files/upload`)
+      const r = await api.get<Item<{ url: string; scan?: boolean }>>(`${base}/files/upload`)
       const form = new FormData()
       for (const f of picked) form.append('files', f, f.name)
+      // Phoenix: with malware scanning on, the panel scans the files and
+      // forwards clean ones to the node; its errors name what was found.
+      if (r.attributes.scan) {
+        await postForm(`${base}/files/upload${qs({ directory: dir })}`, form)
+        await refresh()
+        return
+      }
       const res = await fetch(`${r.attributes.url}&directory=${encodeURIComponent(dir)}`, { method: 'POST', body: form })
       if (!res.ok) {
         // Wings answers {"error": "..."}; show its reason when there is one.

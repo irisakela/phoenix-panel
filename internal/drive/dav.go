@@ -132,6 +132,12 @@ type Handler struct {
 	// TempDir holds uploads sent without a length (chunked) while they are
 	// measured. Empty means os.TempDir().
 	TempDir string
+	// Scan, when set, checks an uploaded file (spooled to path) before it is
+	// written, and returns an error that refuses the upload (Phoenix:
+	// malware scanning). enabled reports whether files need scanning at all.
+	Scan func(ctx context.Context, s *Session, name, path string, size int64) error
+	// ScanEnabled reports whether Scan must run for this request.
+	ScanEnabled func(ctx context.Context) bool
 }
 
 // Methods lists the supported methods for OPTIONS.
@@ -685,8 +691,11 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, s *Session, p stri
 		}
 	}
 	body, size := io.Reader(r.Body), r.ContentLength
-	if size < 0 {
+	scan := h.Scan != nil && h.ScanEnabled != nil && h.ScanEnabled(ctx)
+	if size < 0 || scan {
 		// Wings needs the length up front; Finder sends chunked uploads.
+		// Scanned files are spooled too, so they are checked before
+		// anything reaches the node.
 		f, n, err := h.spool(r.Body)
 		if err != nil {
 			return err
@@ -696,6 +705,11 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, s *Session, p stri
 			os.Remove(f.Name())
 		}()
 		body, size = f, n
+		if scan {
+			if err := h.Scan(ctx, s, path.Base(p), f.Name(), n); err != nil {
+				return err
+			}
+		}
 	}
 	if err := s.FS.Write(ctx, p, body, size); err != nil {
 		return err

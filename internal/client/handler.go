@@ -24,6 +24,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/domains"
 	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
+	"github.com/sylphiras/phoenix-panel/internal/malware"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
@@ -63,6 +64,9 @@ type Handler struct {
 	Domains *domains.Service
 	// Versions switches Minecraft versions (Phoenix).
 	Versions *mcversions.Service
+	// Malware scans uploads (Phoenix; nil or disabled hands out signed
+	// Wings upload URLs as Pterodactyl does).
+	Malware *malware.Scanner
 	// Drive mounts servers as a network drive (nil disables the routes).
 	Drive *drive.Service
 
@@ -161,6 +165,7 @@ func (h *Handler) serverRoutes(r chi.Router) {
 		r.Post("/chmod", h.w(h.chmodFiles))
 		r.With(resourceLimit("filepull", 5, 10*time.Minute)).Post("/pull", h.w(h.pullFile))
 		r.Get("/upload", h.w(h.uploadURL))
+		r.Post("/upload", h.w(h.scannedUpload))
 	})
 
 	r.Route("/schedules", func(r chi.Router) {

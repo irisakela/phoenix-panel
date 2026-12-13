@@ -36,6 +36,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/demo"
+	"github.com/sylphiras/phoenix-panel/internal/malware"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/servers"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
@@ -63,6 +64,9 @@ type Service struct {
 	Activity *activity.Logger
 	Log      *slog.Logger
 	AppURL   string
+	// Malware scans files written through the drive (nil or disabled
+	// writes them unscanned).
+	Malware *malware.Scanner
 
 	dav      Handler
 	once     sync.Once
@@ -203,6 +207,7 @@ func (s *Service) init() {
 	s.once.Do(func() {
 		// Like SFTP: five wrong passwords a minute per user and address.
 		s.attempts = &api.Attempts{Max: 5, Decay: time.Minute}
+		s.dav.Scan, s.dav.ScanEnabled = s.scan, s.scanEnabled
 	})
 }
 

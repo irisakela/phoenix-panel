@@ -30,6 +30,12 @@ type Store struct {
 // New creates a Store.
 func New(db *sqlx.DB) *Store { return &Store{db: db, ttl: 15 * time.Second} }
 
+// NewStatic creates a read-only Store holding values, keyed as they are in
+// the database ("settings::<key>", or "phoenix:..." as is). It is for tests.
+func NewStatic(values map[string]string) *Store {
+	return &Store{ttl: 15 * time.Second, values: values}
+}
+
 // envFallback maps setting keys to the environment variables Pterodactyl's
 // config files read them from.
 var envFallback = map[string]string{

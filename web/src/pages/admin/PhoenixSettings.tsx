@@ -7,7 +7,7 @@ import { P } from './common'
 import { Webhooks } from '../../components/Webhooks'
 
 // Phoenix-only settings: sign-in providers, server splitting,
-// node health and the version switcher (/api/phoenix/admin/settings/phoenix).
+// node health, the version switcher, drives and malware scanning (/api/phoenix/admin/settings/phoenix).
 
 type Values = Record<string, string>
 
@@ -19,7 +19,7 @@ interface Response {
   }
 }
 
-type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring'
+type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring' | 'malware'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -49,6 +49,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
     versions: ['phoenix:versions:'],
     drive: ['phoenix:drive:'],
     monitoring: ['phoenix:stats:', 'phoenix:alerts:'],
+    malware: ['phoenix:malware:'],
   }[section]
 
   const save = async () => {
@@ -56,7 +57,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
     const body: Record<string, string | number | null> = {}
     for (const [k, v] of Object.entries(f)) {
       if (!prefixes.some((p) => k.startsWith(p))) continue
-      body[k] = /:(max_splits|min_\w+|max_\w+|interval|retention_days|cpu|memory|disk|duration|cooldown|node_failures)$/.test(k) ? Number(v) || 0 : v
+      body[k] = /:(max_splits|min_\w+|max_\w+|interval|retention_days|cpu|memory|disk|duration|cooldown|node_failures|threshold)$/.test(k) ? Number(v) || 0 : v
     }
     for (const [k, v] of Object.entries(secrets)) if (v) body[k] = v
     if (await a.run(() => api.patch(`${P}/settings/phoenix`, body))) {
@@ -223,6 +224,20 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
     )
   }
   if (section === 'monitoring') body = <MonitoringSettings f={f} set={set} toggle={toggle} footer={footer} />
+  if (section === 'malware') {
+    const secret = (key: string, label: string, hint?: string) => (
+      <Field label={label} hint={data.secrets_set[key] ? t('settings.sso.secretKeep') : hint}>
+        <Input
+          type="password"
+          value={secrets[key] ?? ''}
+          onChange={(e) => setSecrets({ ...secrets, [key]: e.target.value })}
+          autoComplete="new-password"
+          placeholder={data.secrets_set[key] ? '••••••••' : ''}
+        />
+      </Field>
+    )
+    body = <MalwareSettings f={f} set={set} toggle={toggle} secret={secret} footer={footer} />
+  }
   return body
 }
 
@@ -276,6 +291,113 @@ function MonitoringSettings({
       </div>
       {footer}
       <Webhooks endpoint={`${P}/alerts/webhooks`} hint={t('alerts.adminHint')} />
+    </div>
+  )
+}
+
+interface EngineStatus {
+  engine: string
+  ok: boolean
+  detected: boolean
+  message: string
+}
+
+function MalwareSettings({
+  f,
+  set,
+  toggle,
+  secret,
+  footer,
+}: {
+  f: Values
+  set: (k: string) => (e: { target: { value: string } }) => void
+  toggle: (k: string, label: string) => ReactNode
+  secret: (key: string, label: string, hint?: string) => ReactNode
+  footer: ReactNode
+}) {
+  const { t } = useTranslation('admin')
+  const test = useAction()
+  const [results, setResults] = useState<EngineStatus[]>()
+  const hint = (text: string) => <p className="-mt-2 ms-12 text-xs text-zinc-500">{text}</p>
+  return (
+    <div className="space-y-6">
+      <Card title={t('settings.malware.title')}>
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">{t('settings.malware.hint')}</p>
+          {toggle('phoenix:malware:enabled', t('settings.malware.enabled'))}
+          {toggle('phoenix:malware:fail_closed', t('settings.malware.failClosed'))}
+          {hint(t('settings.malware.failClosedHint'))}
+          {toggle('phoenix:malware:scan_edits', t('settings.malware.scanEdits'))}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label={t('settings.malware.maxSize')} hint={t('settings.malware.maxSizeHint')}>
+              <Input type="number" min={0} value={f['phoenix:malware:max_size'] ?? ''} onChange={set('phoenix:malware:max_size')} />
+            </Field>
+          </div>
+          <p className="text-xs text-zinc-500">{t('settings.malware.bypass')}</p>
+        </div>
+      </Card>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card title="ClamAV" actions={toggle('phoenix:malware:clamav:enabled', t('settings.sso.enabled'))}>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-400">{t('settings.malware.clamHint')}</p>
+            <Field label={t('settings.malware.clamAddress')} hint={t('settings.malware.clamAddressHint')}>
+              <Input value={f['phoenix:malware:clamav:address'] ?? ''} onChange={set('phoenix:malware:clamav:address')} placeholder="tcp://127.0.0.1:3310" />
+            </Field>
+          </div>
+        </Card>
+        <Card title="VirusTotal" actions={toggle('phoenix:malware:virustotal:enabled', t('settings.sso.enabled'))}>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-400">{t('settings.malware.vtHint')}</p>
+            {secret('phoenix:malware:virustotal:api_key', t('settings.malware.apiKey'))}
+            <Field label={t('settings.malware.vtThreshold')} hint={t('settings.malware.vtThresholdHint')}>
+              <Input type="number" min={1} max={100} value={f['phoenix:malware:virustotal:threshold'] ?? ''} onChange={set('phoenix:malware:virustotal:threshold')} />
+            </Field>
+          </div>
+        </Card>
+        <Card title={t('settings.malware.httpTitle')} actions={toggle('phoenix:malware:http:enabled', t('settings.sso.enabled'))}>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-400">{t('settings.malware.httpHint')}</p>
+            <Field label={t('settings.malware.httpUrl')}>
+              <Input value={f['phoenix:malware:http:url'] ?? ''} onChange={set('phoenix:malware:http:url')} placeholder="https://scanner.internal/scan" />
+            </Field>
+            {secret('phoenix:malware:http:api_key', t('settings.malware.httpToken'), t('settings.malware.httpTokenHint'))}
+          </div>
+        </Card>
+      </div>
+      {footer}
+      <Card
+        title={t('settings.malware.testTitle')}
+        actions={
+          <Button
+            size="sm"
+            busy={test.busy}
+            onClick={() =>
+              void test.run(async () => {
+                setResults(undefined)
+                const r = await api.post<{ data: EngineStatus[] }>(`${P}/malware/test`)
+                setResults(r.data)
+              })
+            }
+          >
+            {t('settings.malware.test')}
+          </Button>
+        }
+      >
+        <div className="space-y-3 text-sm">
+          <p className="text-zinc-400">{t('settings.malware.testHint')}</p>
+          <ErrorText>{test.error}</ErrorText>
+          {results && results.length === 0 && <p className="text-zinc-400">{t('settings.malware.noEngines')}</p>}
+          {results?.map((r) => (
+            <div key={r.engine} className="flex items-start gap-3 rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-3">
+              <span className={`mt-1 size-2 shrink-0 rounded-full ${r.ok && r.detected ? 'bg-emerald-400' : r.ok ? 'bg-amber-400' : 'bg-red-400'}`} />
+              <div>
+                <p className="font-medium text-zinc-200">{r.engine}</p>
+                <p className="text-zinc-400">{r.message}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   )
 }

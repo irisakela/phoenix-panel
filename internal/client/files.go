@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"time"
 
@@ -177,6 +178,12 @@ func (h *Handler) uploadURL(w http.ResponseWriter, r *http.Request) error {
 	if err := authorize(r, PermFileCreate); err != nil {
 		return err
 	}
+	// Phoenix: with malware scanning on, uploads go through the panel and
+	// no signed Wings URL is handed out.
+	if h.Malware.Enabled(r.Context()) {
+		h.scannedUploadURL(w, r)
+		return nil
+	}
 	sc, u := srv(r), user(r)
 	token, err := h.nodeJWT(sc.Node, jwtOptions{
 		Expires: time.Now().Add(15 * time.Minute), User: u, IdentifiedBy: strconv.FormatUint(uint64(u.ID), 10) + sc.Server.UUID,
@@ -207,6 +214,9 @@ func (h *Handler) writeFile(w http.ResponseWriter, r *http.Request) error {
 	}
 	sc := srv(r)
 	file := in.String("file")
+	if err := h.scanWrite(r, path.Base(file), body); err != nil {
+		return err
+	}
 	if _, _, err := h.Wings.Do(r.Context(), sc.Node, wings.Request{Method: http.MethodPost, Path: "/api/servers/" + sc.Server.UUID + "/files/write", Query: url.Values{"file": {file}}, Body: body}); err != nil {
 		return err
 	}

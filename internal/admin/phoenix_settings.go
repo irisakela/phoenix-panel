@@ -8,6 +8,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/domains"
 	"github.com/sylphiras/phoenix-panel/internal/drive"
+	"github.com/sylphiras/phoenix-panel/internal/malware"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
@@ -56,6 +57,18 @@ func phoenixRules() api.Rules {
 		{Field: alerts.KeyNodeFailures, Rules: "sometimes|required|integer|between:1,100"},
 		{Field: mcversions.KeyEnabled, Rules: boolRule()},
 		{Field: mcversions.KeyCatalogURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: malware.KeyEnabled, Rules: boolRule()},
+		{Field: malware.KeyFailClosed, Rules: boolRule()},
+		{Field: malware.KeyScanEdits, Rules: boolRule()},
+		{Field: malware.KeyMaxSize, Rules: "sometimes|required|integer|between:0,100000"},
+		{Field: malware.KeyClamEnabled, Rules: boolRule()},
+		{Field: malware.KeyClamAddress, Rules: "sometimes|nullable|string|max:500"},
+		{Field: malware.KeyVTEnabled, Rules: boolRule()},
+		{Field: malware.KeyVTKey, Rules: "sometimes|nullable|string|max:500"},
+		{Field: malware.KeyVTThreshold, Rules: "sometimes|required|integer|between:1,100"},
+		{Field: malware.KeyHTTPEnabled, Rules: boolRule()},
+		{Field: malware.KeyHTTPURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: malware.KeyHTTPKey, Rules: "sometimes|nullable|string|max:500"},
 		{Field: domains.KeyEnabled, Rules: boolRule()},
 		{Field: domains.KeyUserDomains, Rules: boolRule()},
 		{Field: domains.KeyMaxPerServer, Rules: "sometimes|required|integer|between:0,100"},
@@ -106,6 +119,18 @@ func phoenixAttributes() map[string]string {
 		alerts.KeyNodeFailures:   "Failed checks before a node is offline",
 		mcversions.KeyEnabled:    "Version switcher",
 		mcversions.KeyCatalogURL: "Version catalog URL",
+		malware.KeyEnabled:       "Malware scanning",
+		malware.KeyFailClosed:    "Block files that cannot be scanned",
+		malware.KeyScanEdits:     "Scan files saved in the editor",
+		malware.KeyMaxSize:       "Largest file scanned",
+		malware.KeyClamEnabled:   "ClamAV",
+		malware.KeyClamAddress:   "ClamAV address",
+		malware.KeyVTEnabled:     "VirusTotal",
+		malware.KeyVTKey:         "VirusTotal API key",
+		malware.KeyVTThreshold:   "VirusTotal detections",
+		malware.KeyHTTPEnabled:   "Custom scanner",
+		malware.KeyHTTPURL:       "Custom scanner URL",
+		malware.KeyHTTPKey:       "Custom scanner token",
 		domains.KeyEnabled:       "Domain manager",
 		domains.KeyUserDomains:   "Users can connect their own domains",
 		domains.KeyMaxPerServer:  "Domains per server",
@@ -134,7 +159,9 @@ func fieldError(field, detail string) error {
 		Meta: api.ValidationMeta{SourceField: field, Rule: "url"}}})
 }
 
-func isSecret(key string) bool { return strings.HasSuffix(key, ":client_secret") }
+func isSecret(key string) bool {
+	return strings.HasSuffix(key, ":client_secret") || key == malware.KeyVTKey || key == malware.KeyHTTPKey
+}
 
 func (h *Handler) getPhoenixSettings(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
@@ -177,6 +204,14 @@ func (h *Handler) updatePhoenixSettings(w http.ResponseWriter, r *http.Request) 
 		}
 		if k == mcversions.KeyCatalogURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
 			return fieldError(k, "The Version catalog URL must be a full URL.")
+		}
+		if k == malware.KeyClamAddress && s != "" {
+			if _, _, err := malware.ParseAddress(s); err != nil {
+				return fieldError(k, "The ClamAV address must look like tcp://127.0.0.1:3310 or unix:///run/clamav/clamd.ctl.")
+			}
+		}
+		if k == malware.KeyHTTPURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
+			return fieldError(k, "The Custom scanner URL must be a full URL.")
 		}
 		if (k == KeyLogoURL || k == theme.KeyFaviconURL) && !theme.ValidURL(s) {
 			return fieldError(k, "The "+phoenixAttributes()[k]+" must be a full URL or start with /.")

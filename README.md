@@ -305,6 +305,13 @@ built with Phoenix's own UI kit. Install them from *Admin → Extensions*.
 See [docs/extensions.md](docs/extensions.md) and the example in
 [examples/extensions/hello](examples/extensions/hello).
 
+## Malware scanning
+
+Uploads from the file manager can be scanned with ClamAV, VirusTotal hash
+lookups or your own HTTP scanner before they reach the node. Turn it on in
+*Admin → Settings → Malware scanning*. See
+[docs/malware-scanning.md](docs/malware-scanning.md).
+
 ## Adding a language
 
 1. Copy `web/src/locales/en/` to `web/src/locales/<code>/`, for example

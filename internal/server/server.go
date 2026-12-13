@@ -31,6 +31,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/extensions"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
+	"github.com/sylphiras/phoenix-panel/internal/malware"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
@@ -72,6 +73,7 @@ type Server struct {
 	stats      *stats.Collector
 	alerts     *alerts.Service
 	versions   *mcversions.Service
+	malware    *malware.Scanner
 	domains    *domains.Service
 	drive      *drive.Service
 	sso        *sso.Handler
@@ -127,8 +129,9 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.stats = &stats.Collector{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnSamples: s.alerts.OnSamples}
 	s.versions = &mcversions.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,
 		Catalog: &mcversions.Catalog{BaseURL: func(ctx context.Context) string { return s.settings.Get(ctx, mcversions.KeyCatalogURL) }}}
+	s.malware = &malware.Scanner{Settings: s.settings, Enc: enc, Log: log}
 	s.domains = &domains.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, HTTPS: cfg.TLS.ACME}
-	s.drive = &drive.Service{DB: db, Settings: s.settings, Wings: s.wings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
+	s.drive = &drive.Service{DB: db, Settings: s.settings, Wings: s.wings, Activity: s.activity, Log: log, AppURL: cfg.AppURL, Malware: s.malware}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
@@ -286,6 +289,7 @@ func (s *Server) routes() http.Handler {
 					adm.Routes(r)
 					s.exts.AdminRoutes(r)
 					r.Route("/nodes/health", s.nodeHealth.AdminRoutes)
+					r.Route("/malware", s.malware.AdminRoutes)
 					r.Route("/alerts/webhooks", func(r chi.Router) {
 						s.alerts.Routes(r, func(*http.Request) (*uint32, error) { return nil, nil })
 					})
@@ -316,7 +320,7 @@ func (s *Server) routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Malware: s.malware, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
