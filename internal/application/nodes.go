@@ -1,7 +1,6 @@
 package application
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -85,7 +84,7 @@ func (h *Handler) nodeConfiguration(w http.ResponseWriter, r *http.Request) erro
 	if err := auth.Authorize(r, auth.ResourceNodes, auth.Write); err != nil {
 		return err
 	}
-	cfg, err := nodes.Configuration(r.Context(), h.DB, h.Enc, h.Cfg.AppURL, n)
+	cfg, err := nodes.Configuration(r.Context(), h.DB, h.Enc, h.Cfg.PanelURL(r), n)
 	if err != nil {
 		return err
 	}
@@ -213,7 +212,7 @@ func (h *Handler) updateNode(w http.ResponseWriter, r *http.Request) error {
 	// except for the FQDN (NodeUpdateService).
 	target := *n
 	target.FQDN = updated.FQDN
-	if err := h.pushNodeConfig(r.Context(), &target, &updated); err != nil {
+	if err := h.pushNodeConfig(r, &target, &updated); err != nil {
 		h.Log.Warn("updating wings configuration failed", "node", n.ID, "error", err)
 		return api.Display("ConfigurationNotPersistedException", "The daemon configuration has been updated, however there was an error encountered while attempting to automatically update the configuration file on the Daemon. You will need to manually update the configuration file (config.yml) for the daemon to apply these changes.")
 	}
@@ -229,8 +228,11 @@ func (h *Handler) updateNode(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *Handler) pushNodeConfig(ctx context.Context, conn, n *models.Node) error {
-	cfg, err := nodes.Configuration(ctx, h.DB, h.Enc, h.Cfg.AppURL, n)
+// pushNodeConfig sends the node's new configuration to Wings. Its remote:
+// follows the request, so an https admin never pushes an http remote:.
+func (h *Handler) pushNodeConfig(r *http.Request, conn, n *models.Node) error {
+	ctx := r.Context()
+	cfg, err := nodes.Configuration(ctx, h.DB, h.Enc, h.Cfg.PanelURL(r), n)
 	if err != nil {
 		return err
 	}

@@ -28,6 +28,8 @@ REPO="sylphiras/phoenix-panel"
 PREFIX="/usr/local/bin"
 CONF_DIR="/etc/phoenix"
 ENV_FILE="$CONF_DIR/.env"
+# Let's Encrypt certificates when Phoenix serves HTTPS itself (no nginx).
+ACME_CACHE="/var/lib/phoenix/certs"
 SERVICE="phoenix"
 RUN_USER="phoenix"
 PTERO_ENV="/var/www/pterodactyl/.env"
@@ -154,7 +156,11 @@ Usage: install.sh [options]
   --port N                 local port Phoenix listens on (default $PORT)
   --timezone ZONE          e.g. Europe/Berlin (default: the system's)
   --nginx / --no-nginx     set up nginx as a reverse proxy
-  --ssl / --no-ssl         get a Let's Encrypt certificate with certbot
+  --ssl / --no-ssl         serve the panel over HTTPS with a free Let's
+                           Encrypt certificate (default: yes for a domain
+                           name; an IP address stays on http). With nginx,
+                           certbot gets it; without, Phoenix serves ports
+                           80 and 443 itself
   --le-email ADDRESS       e-mail for Let's Encrypt
   --install-db / --no-install-db
                            install MariaDB locally (fresh installs)
@@ -319,6 +325,16 @@ primary_ip() {
 }
 
 panel_port() { local l; l=$(env_value PHOENIX_LISTEN "$ENV_FILE"); l=${l##*:}; printf '%s' "${l:-8080}"; }
+# set_env KEY VALUE: sets KEY in the panel's .env, keeping its owner and mode.
+set_env() {
+  local tmp
+  tmp=$(mktemp)
+  { grep -v -E "^$1=" "$ENV_FILE" 2>/dev/null || true; printf '%s=%s\n' "$1" "$2"; } >"$tmp"
+  cat "$tmp" >"$ENV_FILE"
+  rm -f "$tmp"
+}
+# builtin_tls: Phoenix serves HTTPS itself (no nginx in front).
+builtin_tls() { [ "$(env_value PHOENIX_TLS_ACME "$ENV_FILE")" = true ] || [ -n "$(env_value PHOENIX_TLS_CERT "$ENV_FILE")" ]; }
 
 # The node commands arrived after release 1.1.1.
 phx_has_node_commands() { phx help 2>&1 | grep -q 'node:make'; }
@@ -539,10 +555,18 @@ setup_wings() {
       warn "The panel uses https but Wings would be reached by IP address, which no certificate covers; the server console will not connect from the panel. Use a domain name for Wings."
     else
       local live="/etc/letsencrypt/live/$WINGS_FQDN"
+      if [ ! -f "$live/fullchain.pem" ] && ! command -v certbot >/dev/null && builtin_tls; then
+        pkg_update_once
+        pkg_install certbot || true
+      fi
       if [ ! -f "$live/fullchain.pem" ] && command -v certbot >/dev/null; then
         info "Requesting a Let's Encrypt certificate for $WINGS_FQDN"
         if command -v nginx >/dev/null && systemctl is-active nginx >/dev/null 2>&1; then
           certbot certonly --nginx --non-interactive --agree-tos --register-unsafely-without-email -d "$WINGS_FQDN" >/dev/null 2>&1 || true
+        elif builtin_tls && systemctl is-active "$SERVICE" >/dev/null 2>&1; then
+          # Phoenix holds port 80; certbot keeps these hooks for renewals.
+          certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email -d "$WINGS_FQDN" \
+            --pre-hook "systemctl stop $SERVICE" --post-hook "systemctl start $SERVICE" >/dev/null 2>&1 || true
         elif ! port_in_use 80; then
           certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email -d "$WINGS_FQDN" >/dev/null 2>&1 || true
         fi
@@ -868,7 +892,18 @@ install_binary() {
   BINARY_DONE=1
 }
 
+# With built-in HTTPS the service binds ports 80 and 443 and keeps its
+# Let's Encrypt certificates in $ACME_CACHE.
+service_tls_lines() {
+  builtin_tls || return 0
+  printf '%s\n' '# Built-in HTTPS: ports 80 and 443, and the Let'"'"'s Encrypt certificates.' \
+    'AmbientCapabilities=CAP_NET_BIND_SERVICE' \
+    'CapabilityBoundingSet=CAP_NET_BIND_SERVICE' \
+    "ReadWritePaths=$ACME_CACHE"
+}
+
 write_service() {
+  if builtin_tls; then install -d -m 0700 -o "$RUN_USER" -g "$RUN_USER" "$ACME_CACHE"; fi
 cat >"/etc/systemd/system/$SERVICE.service" <<EOF
 [Unit]
 Description=Phoenix panel
@@ -888,6 +923,7 @@ PrivateTmp=true
 ReadOnlyPaths=$CONF_DIR
 # Uploaded extensions, and update requests from the admin Updates page.
 ReadWritePaths=$CONF_DIR/extensions $UPDATE_REQUEST_DIR
+$(service_tls_lines)
 
 [Install]
 WantedBy=multi-user.target
@@ -985,6 +1021,20 @@ ensure_user() {
 }
 
 wait_healthy() { # wait_healthy port
+  local url host
+  if [ -f "$ENV_FILE" ] && builtin_tls; then
+    # Ask by the panel's name, so the right certificate is used (the first
+    # request may wait for Let's Encrypt to issue it).
+    url=$(env_value APP_URL "$ENV_FILE")
+    host=${url#*://}
+    host=${host%%/*}
+    host=${host%%:*}
+    for _ in $(seq 1 60); do
+      curl -fsSk --max-time 10 --resolve "$host:$1:127.0.0.1" "https://$host:$1/api/phoenix/health" >/dev/null 2>&1 && return 0
+      sleep 1
+    done
+    return 1
+  fi
   for _ in $(seq 1 20); do
     curl -fsS "http://127.0.0.1:$1/api/phoenix/health" >/dev/null 2>&1 && return 0
     sleep 0.5
@@ -1295,18 +1345,32 @@ while :; do
 done
 ask DOMAIN "Domain or IP address of the panel" "$default_domain"
 yes_no USE_NGINX "Set up nginx as a reverse proxy" yes
-if [ "$USE_NGINX" = yes ]; then
-  if [[ "$DOMAIN" =~ ^[0-9.]+$ ]]; then USE_SSL=${USE_SSL:-no}; fi
-  yes_no USE_SSL "Get a free HTTPS certificate from Let's Encrypt (the domain must point at this server)" yes
-  if [ "$USE_SSL" = yes ]; then ask LE_EMAIL "E-mail address for Let's Encrypt" "${ADMIN_EMAIL:-}"; fi
-else
+# Let's Encrypt cannot certify an IP address, so only those stay on http.
+if [[ "$DOMAIN" =~ ^[0-9.]+$ ]]; then
+  [ "${USE_SSL:-}" = yes ] && warn "Let's Encrypt needs a domain name, not an IP address; the panel uses http"
   USE_SSL=no
 fi
+if [ "$USE_NGINX" = yes ]; then
+  yes_no USE_SSL "Get a free HTTPS certificate from Let's Encrypt (the domain must point at this server)" yes
+else
+  # Without nginx, Phoenix serves HTTPS itself on ports 80 and 443.
+  yes_no USE_SSL "Serve HTTPS on ports 80 and 443 with a free Let's Encrypt certificate (the domain must point at this server)" yes
+fi
+if [ "$USE_SSL" = yes ]; then ask LE_EMAIL "E-mail address for Let's Encrypt" "${ADMIN_EMAIL:-}"; fi
 SCHEME=http
 [ "$USE_SSL" = yes ] && SCHEME=https
+BUILTIN_TLS=no
 if [ "$USE_NGINX" = yes ]; then
   URL="$SCHEME://$DOMAIN"
   LISTEN="127.0.0.1:$PORT"
+elif [ "$USE_SSL" = yes ]; then
+  BUILTIN_TLS=yes
+  for p in 80 443; do
+    port_in_use "$p" && die "port $p is in use, and Phoenix needs it to serve HTTPS itself; stop what uses it, or run this installer with --nginx"
+  done
+  PORT=443
+  URL="https://$DOMAIN"
+  LISTEN=":443"
 else
   URL="http://$DOMAIN:$PORT"
   LISTEN=":$PORT"
@@ -1383,6 +1447,13 @@ fi
 author_flag=()
 [ -n "$ADMIN_EMAIL" ] && author_flag=(--author "$ADMIN_EMAIL")
 phx environment:setup --no-interaction --url "$URL" --timezone "$TIMEZONE" --listen "$LISTEN" "${author_flag[@]}"
+if [ "$BUILTIN_TLS" = yes ]; then
+  set_env PHOENIX_TLS_ACME true
+  set_env PHOENIX_ACME_EMAIL "$LE_EMAIL"
+  set_env PHOENIX_ACME_CACHE "$ACME_CACHE"
+  set_env PHOENIX_HTTP_LISTEN ":80"
+  open_firewall 80 443
+fi
 chown root:"$RUN_USER" "$ENV_FILE"
 chmod 0640 "$ENV_FILE"
 
@@ -1475,7 +1546,7 @@ EOF
     if certbot --nginx --non-interactive --agree-tos --redirect -m "$LE_EMAIL" -d "$DOMAIN" >/dev/null 2>&1; then
       ok "HTTPS enabled for $DOMAIN"
     else
-      warn "certbot failed. The panel works over http; run 'certbot --nginx -d $DOMAIN' once the domain points here."
+      warn "certbot failed, so the panel works over http for now. Wings and the server consoles need https: run 'certbot --nginx -d $DOMAIN' once the domain points here, then set APP_URL=https://$DOMAIN in $ENV_FILE and run 'systemctl restart $SERVICE'."
       phx environment:setup --no-interaction --url "http://$DOMAIN" --timezone "$TIMEZONE" --listen "$LISTEN" >/dev/null
       sed -i 's/^SESSION_SECURE_COOKIE=.*/SESSION_SECURE_COOKIE=false/' "$ENV_FILE"
       systemctl restart "$SERVICE"

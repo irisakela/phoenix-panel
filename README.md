@@ -26,9 +26,11 @@ curl -sSL https://raw.githubusercontent.com/sylphiras/phoenix-panel/main/install
 
 The installer asks a few questions and sets up everything: MariaDB (or your
 own database), the configuration in `/etc/phoenix/.env`, an administrator, a
-`phoenix` systemd service, and optionally nginx with a Let's Encrypt
-certificate. Every question has a flag for unattended installs
-(`install.sh --help`).
+`phoenix` systemd service, and HTTPS with a free Let's Encrypt certificate:
+through nginx by default, or served by Phoenix itself on ports 80 and 443
+with `--no-nginx`. Only a panel reached by IP address stays on plain http,
+since Let's Encrypt cannot certify an IP. Every question has a flag for
+unattended installs (`install.sh --help`).
 
 **Coming from Pterodactyl?** Run the same command on the panel's server. The
 installer finds `/var/www/pterodactyl/.env` and offers to reuse it: Phoenix
@@ -119,7 +121,19 @@ the `.env` file:
 | `PHOENIX_TLS_CERT`, `PHOENIX_TLS_KEY` | or: your own PEM certificate and key |
 | `PHOENIX_HTTP_LISTEN` | e.g. `:80`: redirects to HTTPS and answers Let's Encrypt checks |
 
-With these set, `PHOENIX_LISTEN` is usually `:443`.
+With these set, `PHOENIX_LISTEN` is usually `:443`, and an `http://`
+`APP_URL` is treated as `https://`.
+
+### Panel address and Wings
+
+Wings' `remote:`, the Auto-deploy `wings configure` command, e-mail links and
+SSO callbacks are all built from `APP_URL`, so give it as `https://` once the
+panel has a certificate. Wings must use the https address: behind a redirect
+from http, its POSTs to the panel arrive as GETs and fail. Phoenix logs a
+warning at start when `APP_URL` is still http, and when an admin or Wings
+reaches the panel over https while `APP_URL` says http, the generated command
+and the Wings configuration use https anyway. `localhost` and loopback
+addresses are left on http for development.
 
 ### Command line
 
