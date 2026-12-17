@@ -70,6 +70,9 @@ type Monitor struct {
 	// OnCheck, when set, is called after each check is saved (alerts use
 	// it to notice a node going offline).
 	OnCheck func(ctx context.Context, n *models.Node, online bool)
+	// RetryDelay is the wait before a failed check is tried again
+	// (default 2s).
+	RetryDelay time.Duration
 
 	mu sync.Mutex
 }
@@ -79,6 +82,13 @@ func (m *Monitor) now() time.Time {
 		return m.Now()
 	}
 	return time.Now()
+}
+
+func (m *Monitor) retryDelay() time.Duration {
+	if m.RetryDelay > 0 {
+		return m.RetryDelay
+	}
+	return 2 * time.Second
 }
 
 // Loop checks all nodes on the configured interval until ctx ends.
@@ -136,6 +146,19 @@ func (m *Monitor) Check(ctx context.Context, n *models.Node) error {
 	defer cancel()
 	start := time.Now()
 	info, err := m.Wings.SystemInformation(cctx, n, 2)
+	if err != nil && wings.StatusOf(err) == 0 && ctx.Err() == nil {
+		// One dropped connection is not an outage: try once more before
+		// marking the node offline (and firing a node offline alert).
+		select {
+		case <-ctx.Done():
+		case <-time.After(m.retryDelay()):
+		}
+		cancel()
+		cctx, cancel = context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		start = time.Now()
+		info, err = m.Wings.SystemInformation(cctx, n, 2)
+	}
 	latency := time.Since(start)
 	now := m.now()
 	online := err == nil

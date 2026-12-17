@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/sylphiras/phoenix-panel/internal/api"
@@ -31,6 +32,42 @@ type Client struct {
 	InsecureTLS bool
 }
 
+// transports keeps one connection pool per client setting. Each call used
+// to build its own http.Transport, which was never closed: every request to
+// Wings left a keep-alive connection open on both ends for good (Wings sets
+// no idle timeout), until the node ran out of file descriptors or a
+// firewall's connection table filled up and new connections were refused.
+// The node then showed as offline until Wings was restarted.
+var transports sync.Map
+
+type transportKey struct {
+	insecure bool
+	connect  time.Duration
+}
+
+func (c *Client) transport() *http.Transport {
+	ct := c.ConnectTimeout
+	if ct == 0 {
+		ct = 5 * time.Second
+	}
+	key := transportKey{c.InsecureTLS, ct}
+	if t, ok := transports.Load(key); ok {
+		return t.(*http.Transport)
+	}
+	t, _ := transports.LoadOrStore(key, &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		DialContext:         (&net.Dialer{Timeout: ct, KeepAlive: 30 * time.Second}).DialContext,
+		TLSClientConfig:     &tls.Config{InsecureSkipVerify: c.InsecureTLS}, //nolint:gosec // matches Pterodactyl's non-production behaviour
+		TLSHandshakeTimeout: ct,
+		// Idle connections are closed after a while, so one that a NAT or
+		// firewall dropped silently is not reused forever.
+		IdleConnTimeout:     90 * time.Second,
+		MaxIdleConns:        100,
+		MaxIdleConnsPerHost: 8,
+	})
+	return t.(*http.Transport)
+}
+
 func (c *Client) httpClient(timeout time.Duration) *http.Client {
 	if timeout == 0 {
 		timeout = c.Timeout
@@ -38,18 +75,7 @@ func (c *Client) httpClient(timeout time.Duration) *http.Client {
 	if timeout == 0 {
 		timeout = 15 * time.Second
 	}
-	ct := c.ConnectTimeout
-	if ct == 0 {
-		ct = 5 * time.Second
-	}
-	return &http.Client{
-		Timeout: timeout,
-		Transport: &http.Transport{
-			Proxy:           http.ProxyFromEnvironment,
-			DialContext:     (&net.Dialer{Timeout: ct}).DialContext,
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: c.InsecureTLS}, //nolint:gosec // matches Pterodactyl's non-production behaviour
-		},
-	}
+	return &http.Client{Timeout: timeout, Transport: c.transport()}
 }
 
 // BaseURL is Node::getConnectionAddress.
