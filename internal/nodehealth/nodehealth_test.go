@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,7 +45,15 @@ func TestCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	up := true
+	var drop atomic.Int32
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/system" && drop.Add(-1) >= 0 {
+			// Close the connection without answering, like a dropped
+			// packet or a connection a firewall forgot about.
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			_ = conn.Close()
+			return
+		}
 		if !up {
 			w.WriteHeader(http.StatusBadGateway)
 			return
@@ -66,7 +75,7 @@ func TestCheck(t *testing.T) {
 		VALUES (1, 'n', 1, 'node', 1, ?, 'http', 1000, 1000, 'tid', ?, ?, 2022, '/srv')`, u.Hostname(), token, port)
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	m := &Monitor{DB: db, Wings: &wings.Client{Enc: enc}, Settings: settings.New(db), Log: testdb.Log(), Now: func() time.Time { return now }}
+	m := &Monitor{DB: db, Wings: &wings.Client{Enc: enc}, Settings: settings.New(db), Log: testdb.Log(), Now: func() time.Time { return now }, RetryDelay: time.Millisecond}
 	var n models.Node
 	if err := db.Get(&n, "SELECT * FROM nodes WHERE id = 1"); err != nil {
 		t.Fatal(err)
@@ -92,6 +101,20 @@ func TestCheck(t *testing.T) {
 		t.Errorf("status = %+v", st)
 	}
 
+	// Dropped connections are retried, so the node stays online.
+	// Two drops: Go's transport already retries a GET once on a reused
+	// connection, so the second drop reaches the check's own retry.
+	drop.Store(2)
+	now = now.Add(time.Minute)
+	if err := m.Check(ctx, &n); err != nil {
+		t.Fatal(err)
+	}
+	var stillUp bool
+	_ = db.Get(&stillUp, "SELECT online FROM phoenix_node_status WHERE node_id = 1")
+	if !stillUp || drop.Load() >= 0 {
+		t.Errorf("after dropped connections online = %v, drops left = %d", stillUp, drop.Load())
+	}
+
 	up = false
 	now = now.Add(time.Minute)
 	if err := m.Check(ctx, &n); err != nil {
@@ -114,7 +137,7 @@ func TestCheck(t *testing.T) {
 	var avg float64
 	_ = db.Get(&checks, "SELECT COUNT(*) FROM phoenix_node_checks WHERE node_id = 1")
 	_ = db.Get(&avg, "SELECT AVG(online) * 100 FROM phoenix_node_checks WHERE node_id = 1")
-	if checks != 3 || avg < 66 || avg > 67 {
+	if checks != 4 || avg != 75 {
 		t.Errorf("checks = %d, uptime = %.1f", checks, avg)
 	}
 }
