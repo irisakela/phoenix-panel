@@ -23,6 +23,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
+	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 	"github.com/sylphiras/phoenix-panel/internal/wings"
 )
@@ -101,18 +102,34 @@ func (h *Handler) Routes(r chi.Router) {
 }
 
 // RequireSessionOrApplicationKey keeps client API keys of admins out of
-// the admin endpoints: Pterodactyl's admin area is session-only, and an
-// application key already grants the same access through the
-// Application API.
+// the admin endpoints: Pterodactyl's admin area is session-only.
+//
+// These endpoints can mint new application keys, install extensions (whose
+// scripts run on every panel page), change mail and panel settings and edit
+// egg install scripts, so they amount to full control of the panel. An
+// application key may only use them when it already has read and write
+// access to every Application API resource; a key limited to, say, reading
+// servers must not be able to grant itself more.
 func RequireSessionOrApplicationKey(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := auth.FromContext(r.Context())
-		if p == nil || !p.User.RootAdmin || (p.Key != nil && p.Key.KeyType != 2) {
+		if p == nil || !p.User.RootAdmin || (p.Key != nil && (p.Key.KeyType != models.APIKeyTypeApplication || !fullAccess(p))) {
 			api.WriteError(w, r, nil, api.Forbidden("This account does not have permission to access the API."))
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// fullAccess reports whether an application key can read and write every
+// Application API resource.
+func fullAccess(p *auth.Principal) bool {
+	for _, res := range keyResources {
+		if !p.CanRequest(res, auth.Read) || !p.CanRequest(res, auth.Write) {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *Handler) validator() *api.Validator { return &api.Validator{DB: h.DB} }

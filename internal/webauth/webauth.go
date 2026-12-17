@@ -521,6 +521,15 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	h.logActivity(r, activity.FromRequest(r, "event:password-reset").WithRequestMetadata(r).Subject(models.MorphUser, uint64(u.ID)))
+	// A reset is how people take back an account someone else got into, so
+	// every browser still signed in to it is signed out, as a password
+	// change on the account page does. This request is not signed in (the
+	// guest middleware), so it keeps its own session.
+	if h.Sessions != nil {
+		if err := h.Sessions.DestroyForUser(ctx, u.ID, ""); err != nil {
+			return err
+		}
+	}
 	// PasswordChanged: disconnect the user from Wings.
 	if users.Revoke != nil {
 		users.Revoke(context.WithoutCancel(ctx), u.ID)

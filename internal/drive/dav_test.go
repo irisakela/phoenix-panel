@@ -125,10 +125,11 @@ type logged struct {
 }
 
 type rig struct {
-	fs    *memFS
-	perms []string
-	logs  []logged
-	srv   *httptest.Server
+	fs        *memFS
+	perms     []string
+	logs      []logged
+	srv       *httptest.Server
+	maxUpload int64
 }
 
 const prefix = "/dav/abcd1234"
@@ -139,9 +140,10 @@ func newRig(t *testing.T, perms ...string) *rig {
 	h := &Handler{}
 	rg.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.Serve(w, r, prefix, &Session{
-			FS:  rg.fs,
-			Can: func(p string) bool { return rg.perms == nil || slices.Contains(rg.perms, p) },
-			Log: func(e string, props ...Prop) { rg.logs = append(rg.logs, logged{e, props}) },
+			FS:        rg.fs,
+			Can:       func(p string) bool { return rg.perms == nil || slices.Contains(rg.perms, p) },
+			Log:       func(e string, props ...Prop) { rg.logs = append(rg.logs, logged{e, props}) },
+			MaxUpload: rg.maxUpload,
 		})
 	}))
 	t.Cleanup(rg.srv.Close)
@@ -287,6 +289,42 @@ func TestChunkedPut(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusCreated || string(rg.fs.files["/chunked.txt"].data) != "chunk one, chunk two" {
 		t.Fatalf("status %d, data %q", resp.StatusCode, rg.fs.files["/chunked.txt"].data)
+	}
+}
+
+// Uploads larger than the server's disk are refused, and one without a
+// length stops being read (and spooled on the panel's disk) at the limit.
+func TestPutLimit(t *testing.T) {
+	rg := newRig(t)
+	rg.maxUpload = 16
+	resp, body := rg.do(t, http.MethodPut, "/big.txt", strings.Repeat("x", 17))
+	want(t, resp, http.StatusRequestEntityTooLarge, body)
+	resp, body = rg.do(t, http.MethodPut, "/small.txt", strings.Repeat("x", 16))
+	want(t, resp, http.StatusCreated, body)
+
+	pr, pw := io.Pipe()
+	go func() {
+		for i := 0; i < 64; i++ {
+			if _, err := pw.Write([]byte("0123456789")); err != nil {
+				return
+			}
+		}
+		pw.Close()
+	}()
+	req, _ := http.NewRequest(http.MethodPut, rg.srv.URL+prefix+"/chunked.txt", pr)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Errorf("chunked upload over the limit: status %d", res.StatusCode)
+	}
+	if _, ok := rg.fs.files["/big.txt"]; ok {
+		t.Error("the oversized file was written")
+	}
+	if _, ok := rg.fs.files["/chunked.txt"]; ok {
+		t.Error("the oversized chunked file was written")
 	}
 }
 

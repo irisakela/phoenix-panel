@@ -181,8 +181,9 @@ func hasCode(list []cfMessage, code int) bool {
 // Zone finds the zone ID of a domain.
 func (c *Cloudflare) Zone(ctx context.Context, domain string) (string, error) {
 	var zones []struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Status string `json:"status"`
 	}
 	if _, err := c.do(ctx, http.MethodGet, "/zones?name="+url.QueryEscape(domain), nil, &zones); err != nil {
 		if errors.Is(err, ErrRecordNotFound) {
@@ -191,9 +192,17 @@ func (c *Cloudflare) Zone(ctx context.Context, domain string) (string, error) {
 		return "", err
 	}
 	for _, z := range zones {
-		if strings.EqualFold(z.Name, domain) {
-			return z.ID, nil
+		if !strings.EqualFold(z.Name, domain) {
+			continue
 		}
+		// Anyone can add any domain to their Cloudflare account; it only
+		// becomes active once its nameservers point at Cloudflare, which
+		// takes control of the domain. A pending zone proves nothing, and
+		// its records are not served anyway.
+		if z.Status != "active" {
+			return "", fmt.Errorf("%s is not active on Cloudflare yet (status %q). Point the domain's nameservers at Cloudflare, wait until Cloudflare shows it as active, and try again", domain, z.Status)
+		}
+		return z.ID, nil
 	}
 	return "", fmt.Errorf("Cloudflare has no zone named %s for this token", domain)
 }
