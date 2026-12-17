@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -99,8 +100,13 @@ func (f *fakeCloudflare) handler(t *testing.T) http.Handler {
 		})
 	})
 	r.Get("/zones", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("name") == "example.com" {
-			reply(w, 200, []map[string]any{{"id": "zone1", "name": "example.com"}})
+		switch r.URL.Query().Get("name") {
+		case "example.com":
+			reply(w, 200, []map[string]any{{"id": "zone1", "name": "example.com", "status": "active"}})
+			return
+		case "pending.example":
+			// Added to a Cloudflare account, but its nameservers were never changed.
+			reply(w, 200, []map[string]any{{"id": "zone2", "name": "pending.example", "status": "pending"}})
 			return
 		}
 		reply(w, 200, []any{})
@@ -574,5 +580,17 @@ func TestClaimsAndOwnCloudflare(t *testing.T) {
 	}
 	if code, _ := do(t, h, "POST", "/as/1/account/domains", `{"domain":"panel.example.net","provider":"manual"}`); code != 422 {
 		t.Errorf("the panel's own domain = %d", code)
+	}
+	// A zone that is only pending at Cloudflare does not prove the domain
+	// is theirs.
+	if code, out := do(t, h, "POST", "/as/2/account/domains", `{"domain":"pending.example","provider":"cloudflare","credential":"secret"}`); code < 400 {
+		t.Errorf("pending Cloudflare zone = %d %v", code, out)
+	} else if !strings.Contains(fmt.Sprint(out), "not active on Cloudflare") {
+		t.Errorf("pending Cloudflare zone refused for another reason: %v", out)
+	}
+	var pending int
+	_ = e.db.Get(&pending, "SELECT COUNT(*) FROM phoenix_dns_zones WHERE domain = 'pending.example'")
+	if pending != 0 {
+		t.Error("a pending Cloudflare zone was connected")
 	}
 }

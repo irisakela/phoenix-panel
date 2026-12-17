@@ -10,6 +10,8 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -208,19 +210,61 @@ func checkIP(r *http.Request, key *models.APIKey) error {
 	if err := json.Unmarshal([]byte(*key.AllowedIPs), &allowed); err != nil || len(allowed) == 0 {
 		return nil
 	}
-	ip := net.ParseIP(ClientIP(r))
-	for _, entry := range allowed {
-		if strings.Contains(entry, "/") {
-			if _, n, err := net.ParseCIDR(entry); err == nil && ip != nil && n.Contains(ip) {
+	ip, err := netip.ParseAddr(ClientIP(r))
+	if err == nil {
+		ip = ip.Unmap()
+		for _, entry := range allowed {
+			if allowedIP(strings.TrimSpace(entry), ip) {
 				return nil
 			}
-			continue
-		}
-		if e := net.ParseIP(entry); e != nil && ip != nil && e.Equal(ip) {
-			return nil
 		}
 	}
 	return api.Forbidden("This IP address (" + ClientIP(r) + ") does not have permission to access the API using these credentials.")
+}
+
+// allowedIP reports whether ip matches one entry of a key's allowed IPs.
+// The client API accepts the forms IPTools' Range::parse() does (an
+// address, an address written as a number, a CIDR range, a "first-last"
+// range or a wildcard such as 192.168.1.*), so all of them are matched
+// here, like AuthenticateIPAccess does with Range::contains().
+func allowedIP(entry string, ip netip.Addr) bool {
+	if entry == "" {
+		return false
+	}
+	if strings.Contains(entry, "/") {
+		p, err := netip.ParsePrefix(entry)
+		return err == nil && p.Masked().Contains(ip)
+	}
+	if first, last, ok := strings.Cut(entry, "-"); ok {
+		a, err1 := netip.ParseAddr(strings.TrimSpace(first))
+		b, err2 := netip.ParseAddr(strings.TrimSpace(last))
+		if err1 != nil || err2 != nil {
+			return false
+		}
+		a, b = a.Unmap(), b.Unmap()
+		return a.BitLen() == ip.BitLen() && a.Compare(ip) <= 0 && ip.Compare(b) <= 0
+	}
+	if strings.Contains(entry, "*") {
+		a, err1 := netip.ParseAddr(strings.ReplaceAll(entry, "*", "0"))
+		b, err2 := netip.ParseAddr(strings.ReplaceAll(entry, "*", wildcardMax(entry)))
+		if err1 != nil || err2 != nil {
+			return false
+		}
+		return a.BitLen() == ip.BitLen() && a.Compare(ip) <= 0 && ip.Compare(b) <= 0
+	}
+	if n, err := strconv.ParseUint(entry, 10, 32); err == nil {
+		return ip.Is4() && ip == netip.AddrFrom4([4]byte{byte(n >> 24), byte(n >> 16), byte(n >> 8), byte(n)})
+	}
+	a, err := netip.ParseAddr(entry)
+	return err == nil && a.Unmap() == ip
+}
+
+// wildcardMax is the largest value of one wildcard part of an address.
+func wildcardMax(entry string) string {
+	if strings.Contains(entry, ":") {
+		return "ffff"
+	}
+	return "255"
 }
 
 // ClientIP returns the request IP (RealIP middleware already applied).

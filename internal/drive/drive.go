@@ -262,8 +262,9 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	fs := &WingsFS{Wings: s.Wings, Node: a.node, Server: a.server.UUID}
 	sess := &Session{
-		FS:  fs,
-		Can: a.can,
+		FS:        fs,
+		Can:       a.can,
+		MaxUpload: int64(a.server.Disk) << 20, // MiB; 0 is unlimited
 		Log: func(event string, props ...Prop) {
 			e := activity.FromRequest(r, event).Actor(a.user.ID).Subject(models.MorphServer, uint64(a.server.ID))
 			for _, p := range props {

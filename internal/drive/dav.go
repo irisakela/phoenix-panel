@@ -77,6 +77,10 @@ type Session struct {
 	Can func(permission string) bool
 	// Log writes a server activity event.
 	Log func(event string, props ...Prop)
+	// MaxUpload is the largest file a PUT may send, in bytes; 0 means no
+	// limit. Uploads without a length are spooled on the panel's disk
+	// until they are measured, so this keeps one from filling it.
+	MaxUpload int64
 }
 
 // Prop is an activity log property.
@@ -685,9 +689,12 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, s *Session, p stri
 		}
 	}
 	body, size := io.Reader(r.Body), r.ContentLength
+	if s.MaxUpload > 0 && size > s.MaxUpload {
+		return errTooLarge
+	}
 	if size < 0 {
 		// Wings needs the length up front; Finder sends chunked uploads.
-		f, n, err := h.spool(r.Body)
+		f, n, err := h.spool(r.Body, s.MaxUpload)
 		if err != nil {
 			return err
 		}
@@ -709,18 +716,32 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, s *Session, p stri
 	return nil
 }
 
-func (h *Handler) spool(body io.Reader) (*os.File, int64, error) {
+var errTooLarge = fail(http.StatusRequestEntityTooLarge, "The file is larger than the server's disk space.")
+
+// spool copies an upload of unknown length to a temporary file, reading at
+// most limit bytes (0: no limit).
+func (h *Handler) spool(body io.Reader, limit int64) (*os.File, int64, error) {
 	f, err := os.CreateTemp(h.TempDir, "phoenix-drive-*")
 	if err != nil {
 		return nil, 0, err
 	}
-	n, err := io.Copy(f, body)
+	src := body
+	if limit > 0 {
+		src = io.LimitReader(body, limit+1)
+	}
+	n, err := io.Copy(f, src)
+	if err == nil && limit > 0 && n > limit {
+		err = errTooLarge
+	}
 	if err == nil {
 		_, err = f.Seek(0, io.SeekStart)
 	}
 	if err != nil {
 		f.Close()
 		os.Remove(f.Name())
+		if errors.Is(err, errTooLarge) {
+			return nil, 0, err
+		}
 		return nil, 0, fail(http.StatusBadRequest, "The upload was interrupted.")
 	}
 	return f, n, nil
