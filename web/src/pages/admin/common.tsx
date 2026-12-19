@@ -11,6 +11,7 @@ export const P = '/api/phoenix/admin'
 export function AdminLayout() {
   const { t } = useTranslation('admin')
   const { t: td } = useTranslation('domains')
+  const { t: ti } = useTranslation('infra')
   const { user } = useUser()
   if (!user) return <Loading />
   if (!user.admin) return <Navigate to="/" replace />
@@ -23,6 +24,7 @@ export function AdminLayout() {
           { to: '/admin/servers', label: t('tabs.servers') },
           { to: '/admin/users', label: t('tabs.users') },
           { to: '/admin/nodes', label: t('tabs.nodes') },
+          { to: '/admin/infrastructure', label: ti('tab') },
           { to: '/admin/locations', label: t('tabs.locations') },
           { to: '/admin/nests', label: t('tabs.nests') },
           { to: '/admin/databases', label: t('tabs.databases') },
