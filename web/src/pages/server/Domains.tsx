@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { RecordsToAdd } from '../../components/DnsRecords'
-import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Modal, Select, Toggle } from '../../components/ui'
+import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Select, Toggle } from '../../components/ui'
 import { api, useAction, useQuery } from '../../lib/api'
 import { joinAddress, statusTone, type DomainSettings, type ServerDomain } from '../../lib/domains'
 import { relative } from '../../lib/format'
+import { Sensitive, useMaskIps } from '../../lib/privacy'
 import { useServer } from './context'
 
 // The domain manager (Phoenix): host names of the user's own domains (or
@@ -107,12 +108,13 @@ function DomainCard({
 }) {
   const { t } = useTranslation('domains')
   const a = useAction()
+  const mask = useMaskIps()
   const service = services.find((s) => s.id === x.srv_service)
   return (
     <Card
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <Copyable value={joinAddress(x)} />
+          <Sensitive value={joinAddress(x)} copy />
           <Badge tone={statusTone[x.status]}>{t(`status.${x.status}`)}</Badge>
           <Badge>{t(`kinds.${x.kind}`)}</Badge>
           {x.kind === 'website' && x.https && <Badge tone="green">HTTPS</Badge>}
@@ -148,7 +150,7 @@ function DomainCard({
           <div>
             <dt className="text-xs text-zinc-500">{t('server.pointsTo')}</dt>
             <dd className="font-mono text-zinc-200">
-              {x.kind === 'website' ? `:${x.port}` : x.record_type ? `${x.record_type} ${x.target}` : '—'}
+              {x.kind === 'website' ? `:${x.port}` : x.record_type ? mask(`${x.record_type} ${x.target}`) : '—'}
             </dd>
           </div>
           {x.kind === 'game' && (
@@ -203,6 +205,7 @@ function KindChoice({ value, onChange }: { value: 'game' | 'website'; onChange: 
 function AddDomain({ endpoint, data, onClose, onSaved }: { endpoint: string; data: Response['data']; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('domains')
   const [kind, setKind] = useState<'game' | 'website'>('game')
+  const mask = useMaskIps()
   const [sub, setSub] = useState('play')
   const [zone, setZone] = useState(String(data.zones[0]?.id ?? ''))
   const nonPrimary = data.allocations.find((x) => !x.primary)
@@ -281,10 +284,10 @@ function AddDomain({ endpoint, data, onClose, onSaved }: { endpoint: string; dat
           <>
             <Field label={t('server.allocation')} hint={t('server.allocationHint')}>
               <Select value={alloc} onChange={(e) => setAlloc(e.target.value)}>
-                <option value="">{t('server.primaryAllocation', { address: primary ? addr(primary) : '—' })}</option>
+                <option value="">{t('server.primaryAllocation', { address: primary ? mask(addr(primary)) : '—' })}</option>
                 {data.allocations.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {addr(x)}
+                    {mask(addr(x))}
                   </option>
                 ))}
               </Select>

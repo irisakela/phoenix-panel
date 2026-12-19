@@ -12,6 +12,7 @@ import { useSite } from '../lib/site'
 import { CloseButton, Loading } from './ui'
 import { useScrollLock } from '../lib/mobile'
 import { Slot } from '../extensions/Slot'
+import { Sensitive } from '../lib/privacy'
 import { extensionPath, useExtensionRoutes } from '../extensions/registry'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -76,7 +77,9 @@ function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: (
         {user && (
           <div className="min-w-0 text-xs">
             <p className="truncate text-zinc-200">{user.username}</p>
-            <p className="truncate text-zinc-500">{user.email}</p>
+            <p className="truncate text-zinc-500">
+              <Sensitive value={user.email} kind="email" />
+            </p>
           </div>
         )}
         <HealthBadge />

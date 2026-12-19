@@ -24,6 +24,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/crypto/hash"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/orderedmap"
+	"github.com/sylphiras/phoenix-panel/internal/privacy"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/sshkeys"
 	"github.com/sylphiras/phoenix-panel/internal/totp"
@@ -569,6 +570,7 @@ func (h *Handler) activityItem(ctx context.Context, viewer *models.User, l *mode
 		}
 	}
 	actorIsViewer := actor != nil && actor.ID == viewer.ID
+	hideIP := privacy.HideIPsFor(ctx, h.Settings, viewer)
 	sum := sha1.Sum([]byte(strconv.FormatUint(l.ID, 10)))
 
 	props := orderedmap.New()
@@ -601,6 +603,9 @@ func (h *Handler) activityItem(ctx context.Context, viewer *models.User, l *mode
 				if s, ok := v.(string); ok && k == "directory" {
 					v = strings.ReplaceAll("/"+strings.Trim(s, "/")+"/", "//", "/")
 				}
+				if s, ok := v.(string); ok && hideIP {
+					v = privacy.Text(s, true)
+				}
 				props.Set(k, v)
 			}
 		}
@@ -627,7 +632,7 @@ func (h *Handler) activityItem(ctx context.Context, viewer *models.User, l *mode
 	}
 	var ip *string
 	if actorIsViewer || viewer.RootAdmin {
-		ip = &l.IP
+		ip = privacy.IPPtr(&l.IP, hideIP)
 	}
 	ts := l.Timestamp
 	it := api.NewItem("activity_log", activityAttrs{

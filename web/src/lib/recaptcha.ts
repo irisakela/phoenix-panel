@@ -33,6 +33,8 @@ export interface SiteConfig {
     domains?: boolean
     user_domains?: boolean
     drive?: boolean
+    /** The panel hides IP addresses from everyone. */
+    hide_ips?: boolean
   }
   /** The public demo account, when the panel runs as the public demo. */
   demo?: { username: string; password: string } | null

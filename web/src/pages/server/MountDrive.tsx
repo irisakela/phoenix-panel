@@ -5,6 +5,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Button, ConfirmButton, Copyable, ErrorText, Field, Input, Loading, Modal } from '../../components/ui'
 import { api, useAction, useQuery, type Item } from '../../lib/api'
 import { relative } from '../../lib/format'
+import { useMaskIps } from '../../lib/privacy'
 import { useServer } from './context'
 
 interface DrivePassword {
@@ -183,6 +184,7 @@ function Passwords({
 }) {
   const { t } = useTranslation('drive')
   const { base } = useServer()
+  const mask = useMaskIps()
   const [name, setName] = useState('')
   const a = useAction()
   const full = info.passwords.length >= info.max_passwords
@@ -215,7 +217,7 @@ function Passwords({
                 <p className="truncate text-zinc-100">{p.name}</p>
                 <p className="truncate text-xs text-zinc-500">
                   {t('createdAt', { when: relative(p.created_at) })} ·{' '}
-                  {p.last_used_at ? t('lastUsed', { when: relative(p.last_used_at), ip: p.last_used_ip ?? '' }) : t('neverUsed')}
+                  {p.last_used_at ? t('lastUsed', { when: relative(p.last_used_at), ip: mask(p.last_used_ip ?? '') }) : t('neverUsed')}
                 </p>
               </div>
               <ConfirmButton

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useQuery, type Item } from '../lib/api'
 import { bytes } from '../lib/format'
+import { useMaskIps } from '../lib/privacy'
 import type { Resources, Server } from '../lib/types'
 import { Badge } from './ui'
 import { Slot } from '../extensions/Slot'
@@ -57,6 +58,7 @@ function Usage({ icon, label, value, limit, high }: { icon: string; label: strin
  */
 export function ServerCard({ server }: { server: Server }) {
   const { t } = useTranslation(['dashboard', 'server'])
+  const mask = useMaskIps()
   const blocked = server.is_suspended || server.is_installing || server.is_transferring || server.is_node_under_maintenance
   const res = useQuery<Item<Resources>>(blocked ? null : `/api/client/servers/${server.identifier}/resources`, { interval: 15000 })
   const r = res.data?.attributes
@@ -132,7 +134,7 @@ export function ServerCard({ server }: { server: Server }) {
       </div>
       <p className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-zinc-400 lg:w-52 lg:shrink-0">
         <Glyph d={glyphs.network} className="size-4 shrink-0 text-zinc-500" />
-        <span className="truncate">{alloc ? `${alloc.ip_alias ?? alloc.ip}:${alloc.port}` : server.identifier}</span>
+        <span className="truncate">{alloc ? mask(`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`) : server.identifier}</span>
       </p>
       {blocked ? (
         <div className="lg:w-[22rem] lg:shrink-0">{badge}</div>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Card, ErrorText, Field, Input, Loading, Select, SuccessText } from '../../components/ui'
 import { api, useAction, useQuery, type List } from '../../lib/api'
 import type { Variable } from '../../lib/types'
+import { useMaskIps } from '../../lib/privacy'
 import { useServer } from './context'
 
 interface StartupResponse extends List<Variable> {
@@ -13,6 +14,7 @@ export function Startup() {
   const { t } = useTranslation('server')
   const { base, server, can, reload } = useServer()
   const q = useQuery<StartupResponse>(`${base}/startup`)
+  const mask = useMaskIps()
   const a = useAction()
   const [saved, setSaved] = useState<string>()
   if (!q.data) return q.error ? <ErrorText>{q.error.message}</ErrorText> : <Loading />
@@ -22,7 +24,7 @@ export function Startup() {
   return (
     <div className="space-y-6">
       <Card title={t('startup.command')}>
-        <pre className="overflow-x-auto rounded-xl bg-ink-950 p-4 font-mono text-xs text-zinc-300">{q.data.meta.startup_command}</pre>
+        <pre className="overflow-x-auto rounded-xl bg-ink-950 p-4 font-mono text-xs text-zinc-300">{mask(q.data.meta.startup_command)}</pre>
       </Card>
       <Card title={t('startup.image')}>
         {customImage || !can('startup.docker-image') || images.length <= 1 ? (

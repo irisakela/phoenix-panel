@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, SuccessText, Table, Td, Textarea, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { mib } from '../../lib/format'
+import { useMaskEmail, useMaskIps } from '../../lib/privacy'
 import { A, P, num, type AdminServer, type Egg, type Nest, type Node, type User } from './common'
 import { DatabasesCard, MountsCard, NetworkCard, StartupCard, TransferCard } from './ServerExtras'
 
@@ -70,6 +71,8 @@ interface NodeAllocation {
 
 function CreateServer({ onClose, onSaved }: { onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('admin')
+  const mask = useMaskIps()
+  const maskEmail = useMaskEmail()
   const navigate = useNavigate()
   const users = useQuery<List<User>>(`${A}/users?per_page=100`)
   const nodes = useQuery<List<Node>>(`${A}/nodes?per_page=100`)
@@ -143,7 +146,7 @@ function CreateServer({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               <option value="">–</option>
               {users.data?.data.map(({ attributes: u }) => (
                 <option key={u.id} value={u.id}>
-                  {`${u.username} (${u.email})`}
+                  {`${u.username} (${maskEmail(u.email)})`}
                 </option>
               ))}
             </Select>
@@ -163,7 +166,7 @@ function CreateServer({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               <option value="">–</option>
               {free.map((al) => (
                 <option key={al.id} value={al.id}>
-                  {`${al.ip}:${al.port}`}
+                  {mask(`${al.ip}:${al.port}`)}
                 </option>
               ))}
             </Select>

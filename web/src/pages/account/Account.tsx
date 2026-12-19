@@ -25,9 +25,11 @@ import {
   Tabs,
   Td,
   Textarea,
+  Toggle,
 } from '../../components/ui'
 import { api, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { useSite } from '../../lib/site'
+import { setHideSensitive, useMaskEmail, usePrivacy } from '../../lib/privacy'
 import { dateTime, relative } from '../../lib/format'
 import { HttpError } from '../../lib/http'
 import { ssoErrorKey, type SsoProvider } from '../../lib/sso'
@@ -75,6 +77,7 @@ function useForm<T extends Record<string, string>>(initial: T) {
 export function AccountOverview() {
   const { t } = useTranslation('account')
   const { user, reload } = useUser()
+  const maskEmail = useMaskEmail()
   const email = useForm({ email: '', password: '' })
   const pass = useForm({ current_password: '', password: '', password_confirmation: '' })
   const ea = useAction()
@@ -104,7 +107,7 @@ export function AccountOverview() {
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title={t('email.title')}>
         <form className="space-y-4" onSubmit={submitEmail}>
-          <p className="text-sm text-zinc-400">{t('email.current', { email: user?.email ?? '' })}</p>
+          <p className="text-sm text-zinc-400">{t('email.current', { email: maskEmail(user?.email ?? '') })}</p>
           <Field label={t('email.new')}>
             <Input type="email" {...email.bind('email')} />
           </Field>
@@ -144,6 +147,7 @@ export function AccountOverview() {
       <Passkeys />
       <SignInMethods />
       <Appearance />
+      <Privacy />
     </div>
   )
 }
@@ -158,6 +162,26 @@ function Appearance() {
         <div className="flex">
           <ThemeSwitcher labels />
         </div>
+      </div>
+    </Card>
+  )
+}
+
+/** "Hide sensitive info": masks IPs, emails and node addresses, for
+ * streaming or sharing the screen. Saved with the account. */
+function Privacy() {
+  const { t } = useTranslation('account')
+  const site = useSite()
+  const { hideSensitive } = usePrivacy()
+  const a = useAction()
+  return (
+    <Card title={t('privacy.title')}>
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-400">{t('privacy.hint')}</p>
+        <Toggle checked={hideSensitive} onChange={(v) => void a.run(() => setHideSensitive(v))} label={t('privacy.hideSensitive')} />
+        <p className="text-xs text-zinc-500">{t('privacy.reveal')}</p>
+        {site?.features.hide_ips && <p className="text-xs text-zinc-500">{t('privacy.panelHides')}</p>}
+        <ErrorText>{a.error}</ErrorText>
       </div>
     </Card>
   )

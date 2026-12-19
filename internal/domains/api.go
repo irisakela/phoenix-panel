@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/privacy"
 )
 
 // ZoneView is a domain as the API shows it; the API token is never sent
@@ -906,8 +907,11 @@ func (s *Service) serverList(w http.ResponseWriter, r *http.Request, a Access) e
 	if err := s.DB.SelectContext(ctx, &allocs, "SELECT id, ip, ip_alias, port FROM allocations WHERE server_id = ? ORDER BY ip, port", a.ServerID); err != nil {
 		return err
 	}
+	hideIP := !a.Admin && s.Settings != nil && s.Settings.Bool(ctx, privacy.KeyHideIPs)
 	for i := range allocs {
 		allocs[i].Primary = allocs[i].ID == primary
+		allocs[i].IP = privacy.IP(allocs[i].IP, hideIP)
+		allocs[i].Alias = privacy.IPPtr(allocs[i].Alias, hideIP)
 	}
 	maxDomains := s.MaxPerServer(ctx)
 	if a.Admin {

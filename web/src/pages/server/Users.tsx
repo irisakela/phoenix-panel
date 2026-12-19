@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Table, Td } from '../../components/ui'
 import { api, useAction, useQuery, type List } from '../../lib/api'
 import { useUser } from '../../lib/user'
+import { Sensitive } from '../../lib/privacy'
 import { useServer } from './context'
 
 interface Subuser {
@@ -53,7 +54,9 @@ export function Users() {
                     <p className="text-zinc-100">
                       {s.username} {s['2fa_enabled'] && <Badge tone="green">2FA</Badge>}
                     </p>
-                    <p className="text-xs text-zinc-500">{s.email}</p>
+                    <p className="text-xs text-zinc-500">
+                      <Sensitive value={s.email} kind="email" />
+                    </p>
                   </div>
                 </div>
               </Td>

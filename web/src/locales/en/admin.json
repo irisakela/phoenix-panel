@@ -371,7 +371,8 @@
       "splitting": "Server splitting",
       "nodes": "Node health",
       "versions": "Version switcher",
-      "drive": "Mount as drive"
+      "drive": "Mount as drive",
+      "privacy": "Privacy"
     },
     "appearance": {
       "presets": "Presets",
@@ -479,6 +480,13 @@
       "hint": "Lets users open a server's files as a network drive on Windows, macOS and Linux. The panel serves the files over WebDAV at /dav/ and passes reads and writes to Wings, like the file manager. Users sign in with drive passwords they make per server, never their panel password.",
       "enabled": "Allow mounting servers as a drive",
       "note": "Users need the SFTP permission on a server to mount it, and their file permissions apply to everything they do. Windows only connects over HTTPS. Turning this off stops all drives straight away; existing drive passwords are kept for when it is turned back on."
+    },
+    "privacy": {
+      "title": "Privacy",
+      "hint": "Hide the IP addresses of nodes, allocations and visitors across the panel: on server pages, in activity logs, in the console and in the admin area.",
+      "hideIps": "Hide IP addresses",
+      "users": "Users who are not administrators never receive the addresses: the panel sends a placeholder instead. Allocation aliases and node addresses that are host names stay visible, so give users a domain or a host name alias to connect with.",
+      "admins": "Administrators see the addresses masked and can click one to show it. Forms that edit an address still show it. Each user can also turn on Hide sensitive info in their account to mask IPs and email addresses only for themselves."
     }
   },
   "extensions": {

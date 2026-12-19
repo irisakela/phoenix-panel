@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { stateTone } from '../../components/ServerCard'
-import { Badge, Button, Copyable, Modal } from '../../components/ui'
+import { Badge, Button, Modal } from '../../components/ui'
 import type { Segment } from '../../lib/ansi'
 import { bytes, uptime } from '../../lib/format'
+import { Sensitive, useMaskIps } from '../../lib/privacy'
 import { useServer } from './context'
 import { Slot } from '../../extensions/Slot'
 import { ConsoleGraphs } from './ConsoleGraphs'
@@ -11,8 +12,9 @@ import { useConsole, useCommandHistory } from './useConsole'
 
 const url = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g
 
-/** Renders a parsed line, with links that open in a new tab. */
-function LineView({ segments }: { segments: Segment[] }) {
+/** Renders a parsed line, with links that open in a new tab. mask hides
+ * IP addresses when the panel or the user asks for it. */
+function LineView({ segments, mask }: { segments: Segment[]; mask: (s: string) => string }) {
   if (segments.length === 0) return <div>{' '}</div>
   return (
     <div>
@@ -31,15 +33,15 @@ function LineView({ segments }: { segments: Segment[] }) {
         const parts: ReactNode[] = []
         let last = 0
         for (const m of seg.text.matchAll(url)) {
-          if (m.index > last) parts.push(seg.text.slice(last, m.index))
+          if (m.index > last) parts.push(mask(seg.text.slice(last, m.index)))
           parts.push(
             <a key={m.index} href={m[0]} target="_blank" rel="noreferrer noopener" className="underline decoration-dotted underline-offset-2 hover:text-ember-400">
-              {m[0]}
+              {mask(m[0])}
             </a>,
           )
           last = m.index + m[0].length
         }
-        if (last < seg.text.length) parts.push(seg.text.slice(last))
+        if (last < seg.text.length) parts.push(mask(seg.text.slice(last)))
         return (
           <span key={i} style={style}>
             {parts}
@@ -56,6 +58,7 @@ export function Console() {
   const slotProps = { server, permissions, can }
   const blocked = server.is_suspended || server.is_transferring || server.is_node_under_maintenance
   const c = useConsole(base, !blocked && can('websocket.connect'))
+  const mask = useMaskIps()
   const [command, setCommand] = useState('')
   const [history, addHistory] = useCommandHistory(server.uuid)
   const [hIndex, setHIndex] = useState(-1)
@@ -122,7 +125,7 @@ export function Console() {
   // Pterodactyl's stat blocks: an icon tinted by how close the server is to
   // its limit, the figure, and the limit beside it.
   const blocks: { label: string; icon: string; value: ReactNode; limit?: string; fill?: number }[] = [
-    { label: t('console.address'), icon: icons.address, value: alloc ? <Copyable value={`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`} /> : '–' },
+    { label: t('console.address'), icon: icons.address, value: alloc ? <Sensitive value={`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`} copy /> : '–' },
     { label: t('console.uptime'), icon: icons.uptime, value: s && s.uptime > 0 && !offline ? uptime(s.uptime) : t('console.offline') },
     {
       label: t('console.cpuLoad'),
@@ -182,7 +185,7 @@ export function Console() {
               ) : c.lines.length === 0 ? (
                 <p className="text-zinc-600">{c.connected ? t('console.empty') : ''}</p>
               ) : (
-                c.lines.map((l) => <LineView key={l.id} segments={l.segments} />)
+                c.lines.map((l) => <LineView key={l.id} segments={l.segments} mask={mask} />)
               )}
             </div>
             {/* Shown while the socket is down, as Pterodactyl does. */}
