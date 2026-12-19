@@ -119,6 +119,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/account/ssh-keys", h.w(h.listSSHKeys))
 		r.Post("/account/ssh-keys", h.w(h.storeSSHKey))
 		r.Post("/account/ssh-keys/remove", h.w(h.deleteSSHKey))
+		r.Get("/account/dashboard-layout", h.w(h.dashboardLayout))
+		r.Put("/account/dashboard-layout", h.w(h.updateDashboardLayout))
 		h.accountDomainRoutes(r)
 		r.Get("/permissions", h.w(h.permissions))
 		r.Get("/", h.w(h.listServers))

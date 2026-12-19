@@ -24,7 +24,7 @@ export function Glyph({ d, className = 'size-4' }: { d: string; className?: stri
   )
 }
 
-type MenuItem = { label: string; onClick: () => void; danger?: boolean }
+export type MenuItem = { label: string; onClick: () => void; danger?: boolean }
 
 /** The "⋯" button at the end of a file row and its menu. */
 export function RowMenu({ label, items }: { label: string; items: (MenuItem | false)[] }) {
