@@ -29,6 +29,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/domains"
 	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/extensions"
+	"github.com/sylphiras/phoenix-panel/internal/infra"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
@@ -305,6 +306,7 @@ func (s *Server) routes() http.Handler {
 					adm.Routes(r)
 					s.exts.AdminRoutes(r)
 					r.Route("/nodes/health", s.nodeHealth.AdminRoutes)
+					r.Route("/infrastructure", (&infra.Handler{DB: s.db, Settings: s.settings, Log: s.log}).AdminRoutes)
 					r.Route("/alerts/webhooks", func(r chi.Router) {
 						s.alerts.Routes(r, func(*http.Request) (*uint32, error) { return nil, nil })
 					})
