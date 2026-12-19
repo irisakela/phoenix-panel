@@ -39,5 +39,33 @@
     "notChecked": "Waiting for the first check"
   },
   "title": "Your servers",
-  "titleAll": "Everyone's servers"
+  "titleAll": "Everyone's servers",
+  "layout": {
+    "hint": "Drag the handle on a card to reorder, pin or move it into a folder.",
+    "drag": "Move {{name}}",
+    "dragHint": "Drag to reorder, pin or move into a folder",
+    "menu": "Actions for {{name}}",
+    "pin": "Pin to top",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "pinnedTitle": "Pinned",
+    "otherTitle": "Other servers",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "moveTo": "Move to {{name}}",
+    "removeFromFolder": "Remove from folder",
+    "newFolder": "New folder",
+    "newFolderWith": "New folder with this server…",
+    "newFolderTitle": "New folder",
+    "renameTitle": "Rename folder",
+    "folderName": "Folder name",
+    "nameTooLong": "Folder names can be at most 64 characters long.",
+    "rename": "Rename",
+    "deleteFolder": "Delete folder",
+    "folderMenu": "Actions for folder {{name}}",
+    "emptyFolder": "Drag servers here, or use a server's menu to move it into this folder.",
+    "dropToPin": "Drop here to pin",
+    "dropToUngroup": "Drop here to take it out of its folder",
+    "saveFailed": "Your server layout couldn't be saved: {{error}}"
+  }
 }

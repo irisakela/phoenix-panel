@@ -297,7 +297,12 @@ func TestDriveAccess(t *testing.T) {
 	if s := propfind("aaaaaaaa", "sam", owner); s != http.StatusUnauthorized {
 		t.Fatalf("other user: %d", s)
 	}
-	if s := propfind("aaaaaaaa", "dana", owner[:len(owner)-1]+"x"); s != http.StatusUnauthorized {
+	// Change the last character, which can itself be an "x".
+	last := "x"
+	if strings.HasSuffix(owner, "x") {
+		last = "y"
+	}
+	if s := propfind("aaaaaaaa", "dana", owner[:len(owner)-1]+last); s != http.StatusUnauthorized {
 		t.Fatalf("wrong secret: %d", s)
 	}
 
