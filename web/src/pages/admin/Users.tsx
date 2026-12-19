@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { nativeName, supportedLanguages } from '../../i18n'
+import { useSearchParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Table, Td, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type List } from '../../lib/api'
 import { dateTime } from '../../lib/format'
@@ -11,7 +12,9 @@ export function AdminUsers() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const q = useQuery<List<User>>(`${A}/users${qs({ page, per_page: 25, 'filter[email]': search || undefined })}`)
-  const [editing, setEditing] = useState<User | 'new'>()
+  const [params, setParams] = useSearchParams()
+  // ?new opens the create form, so other admin pages can link straight to it.
+  const [editing, setEditing] = useState<User | 'new' | undefined>(params.has('new') ? 'new' : undefined)
   const list = q.data?.data.map((d) => d.attributes) ?? []
   return (
     <Card
@@ -62,7 +65,13 @@ export function AdminUsers() {
         </Table>
       )}
       <Pager page={page} pages={q.data?.meta?.pagination?.total_pages ?? 1} onPage={setPage} />
-      {editing && <UserModal user={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} onSaved={q.reload} />}
+      {editing && (
+        <UserModal
+          user={editing === 'new' ? undefined : editing}
+          onClose={() => (setEditing(undefined), params.has('new') && setParams((p) => (p.delete('new'), p), { replace: true }))}
+          onSaved={q.reload}
+        />
+      )}
     </Card>
   )
 }
