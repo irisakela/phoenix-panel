@@ -66,6 +66,7 @@ function StartupForm({ server, eggs, onSaved }: { server: ServerWith; eggs: Egg[
         <Field label={t('servers.startup')}>
           <Textarea rows={3} className={mono} value={startup} onChange={(e) => setStartup(e.target.value)} />
         </Field>
+        {current && <DefaultStartup command={current.startup} value={startup} onUse={() => setStartup(current.startup)} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('servers.egg')} hint={changedEgg ? t('servers.eggChangeHint') : undefined}>
             <Select
@@ -116,6 +117,36 @@ function StartupForm({ server, eggs, onSaved }: { server: ServerWith; eggs: Egg[
         </div>
       </form>
     </Card>
+  )
+}
+
+/**
+ * The egg's own startup command, shown under the startup editor so admins can
+ * compare a customised command with the default and put the default back.
+ */
+function DefaultStartup({ command, value, onUse }: { command: string; value: string; onUse: () => void }) {
+  const { t } = useTranslation('admin')
+  const [copied, setCopied] = useState(false)
+  const same = command.trim() === value.trim()
+  return (
+    <div className="rounded-xl border border-tint/[0.06] bg-ink-950/40 px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-zinc-500 uppercase">
+          {t('servers.defaultStartup')}
+          {same ? <Badge tone="green">{t('servers.defaultInUse')}</Badge> : <Badge tone="amber">{t('servers.customStartup')}</Badge>}
+        </p>
+        <div className="flex gap-1.5">
+          <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard?.writeText(command).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1200)))}>
+            {copied ? t('servers.copied') : t('servers.copy')}
+          </Button>
+          <Button size="sm" disabled={same} onClick={onUse}>
+            {t('servers.useDefault')}
+          </Button>
+        </div>
+      </div>
+      <p className={`mt-2 break-all text-zinc-300 ${mono}`}>{command || '–'}</p>
+      <p className="mt-1.5 text-xs text-zinc-500">{t('servers.defaultStartupHint')}</p>
+    </div>
   )
 }
 

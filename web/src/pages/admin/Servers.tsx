@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, SuccessText, Table, Td, Textarea, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { mib } from '../../lib/format'
-import { A, P, num, type AdminServer, type Egg, type Nest, type Node, type User } from './common'
+import { A, Fact, ManageServerLink, P, num, type AdminServer, type Egg, type Nest, type Node, type User } from './common'
 import { DatabasesCard, MountsCard, NetworkCard, StartupCard, TransferCard } from './ServerExtras'
 
 function statusBadge(s: AdminServer, t: (k: 'servers.suspended' | 'servers.installing' | 'servers.installFailed' | 'servers.active') => string) {
@@ -18,12 +18,24 @@ export function AdminServers() {
   const { t } = useTranslation('admin')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
-  const q = useQuery<List<AdminServer>>(`${A}/servers${qs({ page, per_page: 25, 'filter[name]': search || undefined, include: 'user,node' })}`)
-  const [creating, setCreating] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const q = useQuery<List<AdminServer>>(`${A}/servers${qs({ page, per_page: 25, 'filter[name]': search || undefined, include: 'user,node,egg' })}`)
+  // ?new opens the create form, so other admin pages can link straight to it.
+  const [creating, setCreating] = useState(params.has('new'))
+  const close = () => {
+    setCreating(false)
+    if (params.has('new')) setParams((p) => (p.delete('new'), p), { replace: true })
+  }
   const list = q.data?.data.map((d) => d.attributes) ?? []
+  const total = q.data?.meta?.pagination?.total
   return (
     <Card
-      title={t('servers.title')}
+      title={
+        <span className="flex items-center gap-2">
+          {t('servers.title')}
+          {total !== undefined && <Badge>{total}</Badge>}
+        </span>
+      }
       actions={
         <>
           <Input type="search" placeholder={t('servers.search')} value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} className="max-w-56 py-1.5" />
@@ -39,24 +51,48 @@ export function AdminServers() {
       ) : list.length === 0 ? (
         <Empty title={t('servers.empty')} />
       ) : (
-        <Table head={[t('servers.name'), t('servers.identifier'), t('servers.memory'), t('servers.disk'), '']}>
-          {list.map((s) => (
-            <tr key={s.id} className="hover:bg-tint/[0.02]">
-              <Td>
-                <Link to={String(s.id)} className="font-medium text-zinc-100 hover:text-ember-400">
-                  {s.name}
-                </Link>
-              </Td>
-              <Td className="font-mono text-xs text-zinc-400">{s.identifier}</Td>
-              <Td className="text-zinc-400 tabular-nums">{mib(s.limits.memory, '∞')}</Td>
-              <Td className="text-zinc-400 tabular-nums">{mib(s.limits.disk, '∞')}</Td>
-              <Td className="text-end">{statusBadge(s, t)}</Td>
-            </tr>
-          ))}
+        <Table head={[t('servers.name'), t('servers.owner'), t('servers.node'), t('servers.resources'), t('servers.status'), '']}>
+          {list.map((s) => {
+            const owner = s.relationships?.user?.attributes
+            const node = s.relationships?.node?.attributes
+            const egg = s.relationships?.egg?.attributes
+            return (
+              <tr key={s.id} className="hover:bg-tint/[0.02]">
+                <Td>
+                  <Link to={String(s.id)} className="font-medium text-zinc-100 hover:text-ember-400">
+                    {s.name}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    <span className="font-mono">{s.identifier}</span>
+                    {egg && <span>{` · ${egg.name}`}</span>}
+                  </p>
+                </Td>
+                <Td className="text-zinc-300">{owner ? owner.username : `#${s.user}`}</Td>
+                <Td>
+                  <Link to={`/admin/nodes/${s.node}`} className="text-zinc-300 hover:text-ember-400">
+                    {node ? node.name : `#${s.node}`}
+                  </Link>
+                </Td>
+                <Td className="text-xs whitespace-nowrap text-zinc-400 tabular-nums">{`${mib(s.limits.memory, '∞')} · ${mib(s.limits.disk, '∞')} · ${s.limits.cpu ? `${s.limits.cpu}%` : '∞'}`}</Td>
+                <Td>{statusBadge(s, t)}</Td>
+                <Td className="text-end whitespace-nowrap">
+                  <div className="flex justify-end gap-1.5">
+                    <ManageServerLink identifier={s.identifier} label={t('servers.manageShort')} />
+                    <Link
+                      to={String(s.id)}
+                      className="inline-flex items-center rounded-xl px-2.5 py-1 text-xs font-medium text-zinc-400 transition hover:bg-tint/[0.05] hover:text-zinc-100 max-md:min-h-9 max-md:px-3 max-md:text-sm"
+                    >
+                      {t('servers.edit')}
+                    </Link>
+                  </div>
+                </Td>
+              </tr>
+            )
+          })}
         </Table>
       )}
       <Pager page={page} pages={q.data?.meta?.pagination?.total_pages ?? 1} onPage={setPage} />
-      {creating && <CreateServer onClose={() => setCreating(false)} onSaved={q.reload} />}
+      {creating && <CreateServer onClose={close} onSaved={q.reload} />}
     </Card>
   )
 }
@@ -252,7 +288,7 @@ export function AdminServerView() {
   const { serverId } = useParams()
   const navigate = useNavigate()
   const url = `${A}/servers/${serverId}`
-  const q = useQuery<Item<AdminServer>>(url)
+  const q = useQuery<Item<AdminServer>>(`${url}?include=user,node,egg`)
   const a = useAction()
   const [saved, setSaved] = useState<string>()
   if (!q.data) return q.error ? <ErrorText>{q.error.message}</ErrorText> : <Loading />
@@ -265,11 +301,24 @@ export function AdminServerView() {
       setSaved(label)
     })
 
+  const owner = s.relationships?.user?.attributes
+  const node = s.relationships?.node?.attributes
+  const egg = s.relationships?.egg?.attributes
+  const sections = [
+    ['details', t('servers.details')],
+    ['resources', t('servers.build')],
+    ['startup', t('servers.startupTitle')],
+    ['network', t('servers.network')],
+    ['databases', t('servers.databasesTitle')],
+    ['transfer', t('servers.transfer')],
+    ['actions', t('servers.manage')],
+  ] as const
+
   return (
     <div className="space-y-6">
       <Card
         title={
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             <Link to="/admin/servers" className="text-zinc-500 hover:text-zinc-300">
               {t('tabs.servers')}
             </Link>
@@ -278,96 +327,134 @@ export function AdminServerView() {
             {statusBadge(s, t)}
           </span>
         }
-        actions={
-          <Link to={`/server/${s.identifier}`} className="text-sm text-ember-400 hover:underline">
-            {t('servers.openConsole')}
-          </Link>
-        }
+        actions={<ManageServerLink identifier={s.identifier} size="md" />}
       >
-        <dl className="grid gap-4 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-xs text-zinc-500">{t('servers.uuid')}</dt>
-            <dd>
-              <Copyable value={s.uuid} />
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-zinc-500">{t('servers.image')}</dt>
-            <dd className="font-mono text-xs text-zinc-300">{s.container.image}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-zinc-500">{t('servers.startup')}</dt>
-            <dd className="truncate font-mono text-xs text-zinc-300" title={s.container.startup_command}>
-              {s.container.startup_command}
-            </dd>
-          </div>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+          <Fact label={t('servers.owner')}>
+            {owner ? (
+              <span title={owner.email}>
+                {owner.username}
+                {owner.root_admin && <span className="ms-1.5 text-xs text-ember-400">{t('users.admin')}</span>}
+              </span>
+            ) : (
+              `#${s.user}`
+            )}
+          </Fact>
+          <Fact label={t('servers.node')}>
+            <Link to={`/admin/nodes/${s.node}`} className="hover:text-ember-400">
+              {node?.name ?? `#${s.node}`}
+            </Link>
+          </Fact>
+          <Fact label={t('servers.egg')}>{egg?.name ?? `#${s.egg}`}</Fact>
+          <Fact label={t('servers.uuid')}>
+            <Copyable value={s.uuid} />
+          </Fact>
+          <Fact label={t('servers.image')} className="col-span-2">
+            <span className="font-mono text-xs">{s.container.image}</span>
+          </Fact>
+          <Fact label={t('servers.resources')} className="col-span-2">
+            <span className="tabular-nums">{`${mib(s.limits.memory, '∞')} · ${mib(s.limits.disk, '∞')} · ${s.limits.cpu ? `${s.limits.cpu}% CPU` : '∞ CPU'}`}</span>
+          </Fact>
         </dl>
+        <div className="mt-4 rounded-xl border border-tint/[0.06] bg-ink-950/40 px-3.5 py-2.5">
+          <p className="text-xs text-zinc-500">{t('servers.startup')}</p>
+          <p className="mt-1 font-mono text-xs break-all text-zinc-300">{s.container.startup_command}</p>
+        </div>
       </Card>
+      <nav aria-label={t('servers.sections')} className="-mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none] max-md:hidden">
+        {sections.map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="rounded-full border border-tint/[0.06] bg-tint/[0.03] px-3 py-1 text-xs whitespace-nowrap text-zinc-400 transition hover:border-ember-500/40 hover:text-fg"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
       <ErrorText>{a.error}</ErrorText>
       <SuccessText>{saved}</SuccessText>
       <div className="grid gap-6 lg:grid-cols-2">
-        <DetailsForm server={s} onSave={(body) => run(t('servers.savedDetails'), () => api.patch(`${url}/details`, body))} busy={a.busy} />
-        <BuildForm server={s} onSave={(body) => run(t('servers.savedBuild'), () => api.patch(`${url}/build`, body))} busy={a.busy} />
+        <div id="details" className="scroll-mt-6">
+          <DetailsForm server={s} onSave={(body) => run(t('servers.savedDetails'), () => api.patch(`${url}/details`, body))} busy={a.busy} />
+        </div>
+        <div id="resources" className="scroll-mt-6">
+          <BuildForm server={s} onSave={(body) => run(t('servers.savedBuild'), () => api.patch(`${url}/build`, body))} busy={a.busy} />
+        </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <StartupCard server={s} onSaved={q.reload} />
-        <div className="space-y-6">
+        <div id="startup" className="scroll-mt-6">
+          <StartupCard server={s} onSaved={q.reload} />
+        </div>
+        <div id="network" className="scroll-mt-6 space-y-6">
           <NetworkCard server={s} onSaved={q.reload} />
           <MountsCard server={s} />
         </div>
       </div>
-      <DatabasesCard server={s} />
-      <TransferCard server={s} onSaved={q.reload} />
-      <Card title={t('servers.manage')}>
-        <div className="flex flex-wrap gap-3">
-          <ConfirmButton
-            size="md"
-            variant="secondary"
-            label={t('servers.reinstall')}
-            title={t('servers.reinstall')}
-            body={t('servers.reinstallBody')}
-            onConfirm={() => run(t('servers.reinstalled'), () => api.post(`${url}/reinstall`))}
-          />
-          {s.suspended ? (
-            <Button busy={a.busy} onClick={() => run(t('servers.unsuspended'), () => api.post(`${url}/unsuspend`))}>
-              {t('servers.unsuspend')}
-            </Button>
-          ) : (
+      <div id="databases" className="scroll-mt-6">
+        <DatabasesCard server={s} />
+      </div>
+      <div id="transfer" className="scroll-mt-6">
+        <TransferCard server={s} onSaved={q.reload} />
+      </div>
+      <div id="actions" className="scroll-mt-6">
+        <Card title={t('servers.manage')}>
+          <p className="mb-3 text-xs text-zinc-500">{t('servers.actionsHint')}</p>
+          <div className="flex flex-wrap gap-3">
             <ConfirmButton
               size="md"
               variant="secondary"
-              label={t('servers.suspend')}
-              title={t('servers.suspend')}
-              body={t('servers.suspendBody')}
-              onConfirm={() => run(t('servers.suspendedDone'), () => api.post(`${url}/suspend`))}
+              label={t('servers.reinstall')}
+              title={t('servers.reinstall')}
+              body={t('servers.reinstallBody')}
+              onConfirm={() => run(t('servers.reinstalled'), () => api.post(`${url}/reinstall`))}
             />
-          )}
-          {s.status !== 'install_failed' && (
-            <ConfirmButton
-              size="md"
-              variant="secondary"
-              label={t('servers.toggleInstall')}
-              title={t('servers.toggleInstall')}
-              body={t('servers.toggleInstallBody')}
-              onConfirm={() => run(t('servers.installToggled'), () => api.post(`${P}/servers/${s.id}/toggle-install`))}
-            />
-          )}
-          <ConfirmButton
-            size="md"
-            label={t('servers.delete')}
-            title={t('servers.delete')}
-            body={t('servers.deleteBody', { name: s.name })}
-            onConfirm={async () => (await api.del(url), navigate('/admin/servers'))}
-          />
-          <ConfirmButton
-            size="md"
-            label={t('servers.forceDelete')}
-            title={t('servers.forceDelete')}
-            body={t('servers.forceDeleteBody')}
-            onConfirm={async () => (await api.del(`${url}/force`), navigate('/admin/servers'))}
-          />
-        </div>
-      </Card>
+            {s.suspended ? (
+              <Button busy={a.busy} onClick={() => run(t('servers.unsuspended'), () => api.post(`${url}/unsuspend`))}>
+                {t('servers.unsuspend')}
+              </Button>
+            ) : (
+              <ConfirmButton
+                size="md"
+                variant="secondary"
+                label={t('servers.suspend')}
+                title={t('servers.suspend')}
+                body={t('servers.suspendBody')}
+                onConfirm={() => run(t('servers.suspendedDone'), () => api.post(`${url}/suspend`))}
+              />
+            )}
+            {s.status !== 'install_failed' && (
+              <ConfirmButton
+                size="md"
+                variant="secondary"
+                label={t('servers.toggleInstall')}
+                title={t('servers.toggleInstall')}
+                body={t('servers.toggleInstallBody')}
+                onConfirm={() => run(t('servers.installToggled'), () => api.post(`${P}/servers/${s.id}/toggle-install`))}
+              />
+            )}
+          </div>
+          <div className="mt-5 border-t border-rose-500/15 pt-4">
+            <p className="mb-3 text-xs font-medium tracking-wide text-rose-300/80 uppercase">{t('servers.dangerZone')}</p>
+            <div className="flex flex-wrap gap-3">
+              <ConfirmButton
+                size="md"
+                label={t('servers.delete')}
+                title={t('servers.delete')}
+                body={t('servers.deleteBody', { name: s.name })}
+                onConfirm={async () => (await api.del(url), navigate('/admin/servers'))}
+              />
+              <ConfirmButton
+                size="md"
+                label={t('servers.forceDelete')}
+                title={t('servers.forceDelete')}
+                body={t('servers.forceDeleteBody')}
+                onConfirm={async () => (await api.del(`${url}/force`), navigate('/admin/servers'))}
+              />
+            </div>
+          </div>
+        </Card>
+      </div>
     </div>
   )
 }
