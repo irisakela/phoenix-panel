@@ -21,6 +21,7 @@ const AdminLocations = lazy(() => import('./pages/admin/Locations').then((m) => 
 const AdminNests = lazy(() => import('./pages/admin/Nests').then((m) => ({ default: m.AdminNests })))
 const AdminNodes = lazy(() => import('./pages/admin/Nodes').then((m) => ({ default: m.AdminNodes })))
 const AdminNodeView = lazy(() => import('./pages/admin/Nodes').then((m) => ({ default: m.AdminNodeView })))
+const AdminInfrastructure = lazy(() => import('./pages/admin/Infrastructure').then((m) => ({ default: m.AdminInfrastructure })))
 const AdminUpdates = lazy(() => import('./pages/admin/Updates').then((m) => ({ default: m.AdminUpdates })))
 const AdminSetup = lazy(() => import('./pages/admin/Setup').then((m) => ({ default: m.AdminSetup })))
 const AdminOverview = lazy(() => import('./pages/admin/Overview').then((m) => ({ default: m.AdminOverview })))
@@ -120,6 +121,7 @@ const router = createBrowserRouter([
           { path: 'users', element: <AdminUsers /> },
           { path: 'nodes', element: <AdminNodes /> },
           { path: 'nodes/:nodeId', element: <AdminNodeView /> },
+          { path: 'infrastructure', element: <AdminInfrastructure /> },
           { path: 'locations', element: <AdminLocations /> },
           { path: 'nests', element: <AdminNests /> },
           { path: 'eggs/:eggId', element: <AdminEggView /> },

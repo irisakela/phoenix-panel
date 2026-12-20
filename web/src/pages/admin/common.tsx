@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet } from 'react-router'
+import { Link, Navigate, Outlet } from 'react-router'
 import { Loading, PageHeader, Tabs } from '../../components/ui'
 import { useUser } from '../../lib/user'
 
@@ -10,6 +11,7 @@ export const P = '/api/phoenix/admin'
 export function AdminLayout() {
   const { t } = useTranslation('admin')
   const { t: td } = useTranslation('domains')
+  const { t: ti } = useTranslation('infra')
   const { user } = useUser()
   if (!user) return <Loading />
   if (!user.admin) return <Navigate to="/" replace />
@@ -22,6 +24,7 @@ export function AdminLayout() {
           { to: '/admin/servers', label: t('tabs.servers') },
           { to: '/admin/users', label: t('tabs.users') },
           { to: '/admin/nodes', label: t('tabs.nodes') },
+          { to: '/admin/infrastructure', label: ti('tab') },
           { to: '/admin/locations', label: t('tabs.locations') },
           { to: '/admin/nests', label: t('tabs.nests') },
           { to: '/admin/databases', label: t('tabs.databases') },
@@ -34,6 +37,42 @@ export function AdminLayout() {
         ]}
       />
       <Outlet />
+    </div>
+  )
+}
+
+/**
+ * Opens a server's own management page (console, files, settings) as the
+ * admin. Admins can manage every server, so this is a shortcut from any admin
+ * view of a server.
+ */
+export function ManageServerLink({ identifier, size = 'sm', label }: { identifier: string; size?: 'sm' | 'md'; label?: string }) {
+  const { t } = useTranslation('admin')
+  const text = label ?? t('servers.manageServer')
+  return (
+    <Link
+      to={`/server/${identifier}`}
+      title={t('servers.manageServerHint')}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition ${
+        size === 'sm'
+          ? 'border border-ember-500/30 bg-ember-500/10 px-2.5 py-1 text-xs text-ember-300 hover:bg-ember-500/20 max-md:min-h-9 max-md:px-3 max-md:text-sm'
+          : 'phoenix-gradient px-4 py-2 text-sm text-white shadow-lg shadow-ember-500/20 hover:brightness-110 max-md:min-h-11'
+      }`}
+    >
+      <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M4 17l6-6-6-6M12 19h8" />
+      </svg>
+      {text}
+    </Link>
+  )
+}
+
+/** A labelled value in a summary row. */
+export function Fact({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <dt className="text-xs text-zinc-500">{label}</dt>
+      <dd className="mt-0.5 truncate text-sm text-zinc-200">{children}</dd>
     </div>
   )
 }
@@ -85,6 +124,12 @@ export interface User {
   created_at: string
 }
 
+/** A relationship included with ?include=…, as the application API nests it. */
+export interface Included<T> {
+  object: string
+  attributes: T
+}
+
 export interface AdminServer {
   id: number
   external_id: string | null
@@ -103,6 +148,7 @@ export interface AdminServer {
   egg: number
   container: { startup_command: string; image: string; installed: number; environment: Record<string, string> }
   created_at: string
+  relationships?: { user?: Included<User>; node?: Included<Node>; egg?: Included<Egg> }
 }
 
 export interface Egg {

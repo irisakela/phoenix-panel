@@ -24,7 +24,11 @@
     "updateCommand": "Update: run the installer again",
     "releaseNotes": "Release notes",
     "upToDate": "Up to date",
-    "updateNow": "Update now"
+    "updateNow": "Update now",
+    "recentServers": "Newest servers",
+    "viewAll": "View all",
+    "quickActions": "Quick actions",
+    "addNode": "New node"
   },
   "users": {
     "title": "Users",
@@ -155,7 +159,7 @@
     "details": "Details",
     "build": "Resources",
     "oomDisabled": "Disable the out-of-memory killer",
-    "manage": "Manage",
+    "manage": "Server actions",
     "reinstall": "Reinstall",
     "reinstallBody": "Run the egg's install script again on this server?",
     "reinstalled": "Reinstall started.",
@@ -197,7 +201,23 @@
     "transferStarted": "Server transfer has been started.",
     "toggleInstall": "Toggle install status",
     "toggleInstallBody": "Switch this server between installed and installing?",
-    "installToggled": "The installation status for this server has been toggled."
+    "installToggled": "The installation status for this server has been toggled.",
+    "manageServer": "Manage server",
+    "manageShort": "Manage",
+    "manageServerHint": "Open this server's console, files and settings",
+    "edit": "Edit",
+    "resources": "Resources",
+    "status": "Status",
+    "sections": "Sections",
+    "actionsHint": "Reinstall, suspend or change the install state of this server.",
+    "dangerZone": "Danger zone",
+    "defaultStartup": "Default startup command",
+    "defaultInUse": "In use",
+    "customStartup": "Customised",
+    "defaultStartupHint": "From the egg. Variables in braces are filled in each time the server starts.",
+    "useDefault": "Use default",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "eggs": {
     "hint": "Changes apply to new installs and the next time a server starts.",

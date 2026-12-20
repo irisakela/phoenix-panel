@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Table, Td, Textarea, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { mib } from '../../lib/format'
@@ -10,7 +10,9 @@ import { A, P, num, type Location, type Node } from './common'
 export function AdminNodes() {
   const { t } = useTranslation('admin')
   const q = useQuery<List<Node>>(`${A}/nodes?per_page=100&include=location`)
-  const [creating, setCreating] = useState(false)
+  const [params, setParams] = useSearchParams()
+  // ?new opens the create form, so other admin pages can link straight to it.
+  const [creating, setCreating] = useState(params.has('new'))
   const list = q.data?.data.map((d) => d.attributes) ?? []
   return (
     <Card
@@ -47,7 +49,7 @@ export function AdminNodes() {
           ))}
         </Table>
       )}
-      {creating && <NodeModal onClose={() => setCreating(false)} onSaved={q.reload} />}
+      {creating && <NodeModal onClose={() => (setCreating(false), params.has('new') && setParams((p) => (p.delete('new'), p), { replace: true }))} onSaved={q.reload} />}
     </Card>
   )
 }
@@ -200,12 +202,7 @@ export function AdminNodeView() {
         }
         actions={
           <>
-            <Button
-              size="sm"
-              variant="primary"
-              busy={a.busy}
-              onClick={() => a.run(async () => setDeploy((await api.post<{ command: string }>(`${P}/nodes/${n.id}/deploy-token`)).command))}
-            >
+            <Button size="sm" variant="primary" busy={a.busy} onClick={() => a.run(async () => setDeploy((await api.post<{ command: string }>(`${P}/nodes/${n.id}/deploy-token`)).command))}>
               {t('nodes.autoDeploy')}
             </Button>
             <Button size="sm" busy={a.busy} onClick={() => a.run(async () => setConfig(JSON.stringify(await api.get(`${url}/configuration`), null, 2)))}>
