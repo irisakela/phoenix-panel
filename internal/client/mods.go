@@ -23,6 +23,9 @@ func (h *Handler) modRoutes(r chi.Router) {
 	r.With(resourceLimit("mod-plan", 30, time.Minute)).Post("/plan", h.w(h.planMod))
 	r.With(resourceLimit("mod-install", 5, 5*time.Minute)).Post("/", h.w(h.installMod))
 	r.Get("/installs/{install}", h.w(h.viewModInstall))
+	r.With(resourceLimit("mod-installed", 30, time.Minute)).Get("/installed", h.w(h.installedMods))
+	r.With(resourceLimit("mod-update", 10, 5*time.Minute)).Post("/update", h.w(h.updateMods))
+	r.With(resourceLimit("mod-remove", 30, time.Minute)).Post("/remove", h.w(h.removeMods))
 }
 
 func (h *Handler) modsEnabled(r *http.Request) error {
@@ -93,6 +96,8 @@ func (h *Handler) modInfo(w http.ResponseWriter, r *http.Request) error {
 		"history":            history,
 		"can_install":        canInstallMod(r, modrinth.KindMod, false),
 		"can_install_packs":  canInstallMod(r, modrinth.KindModpack, false),
+		"can_update":         canUpdateMods(r),
+		"can_remove":         sc.can(u, PermFileDelete),
 		"can_clean_mods":     sc.can(u, PermFileDelete),
 		"can_backup":         sc.can(u, PermBackupCreate),
 		"backups":            map[string]any{"limit": s.BackupLimit, "used": used},
@@ -307,4 +312,122 @@ func (h *Handler) viewModInstall(w http.ResponseWriter, r *http.Request) error {
 	}
 	api.WriteJSON(w, http.StatusOK, map[string]any{"data": inst})
 	return nil
+}
+
+// canUpdateMods: an update writes new files and deletes the old ones.
+func canUpdateMods(r *http.Request) bool {
+	sc, u := srv(r), user(r)
+	return sc.can(u, PermFileCreate) && sc.can(u, PermFileUpdate) && sc.can(u, PermFileDelete)
+}
+
+func (h *Handler) installedMods(w http.ResponseWriter, r *http.Request) error {
+	if err := h.modsEnabled(r); err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	gv, err := gameVersionParam(q.Get("game_version"))
+	if err != nil {
+		return err
+	}
+	sc := srv(r)
+	list, err := h.Mods.Installed(r.Context(), sc.Server, sc.Node, strings.ToUpper(q.Get("server_type")), q.Get("kind"), gv)
+	if err != nil {
+		return err
+	}
+	api.WriteJSON(w, http.StatusOK, map[string]any{"data": list})
+	return nil
+}
+
+var modFolderRules = api.Rules{
+	{Field: "server_type", Rules: "required|string|max:32"},
+	{Field: "kind", Rules: "required|string|in:mod,plugin"},
+	{Field: "files", Rules: "sometimes|array|max:400"},
+	{Field: "files.*", Rules: "string|max:200"},
+}
+
+func (h *Handler) updateMods(w http.ResponseWriter, r *http.Request) error {
+	if err := h.modsEnabled(r); err != nil {
+		return err
+	}
+	sc := srv(r)
+	if err := stateConflict(sc); err != nil {
+		return err
+	}
+	in, err := api.ReadInput(r)
+	if err != nil {
+		return err
+	}
+	rules := append(api.Rules{
+		{Field: "game_version", Rules: "nullable|string|max:32"},
+		{Field: "backup", Rules: "sometimes|boolean"},
+	}, modFolderRules...)
+	if err := h.validator().Validate(r.Context(), in, rules); err != nil {
+		return err
+	}
+	gv, err := gameVersionParam(in.String("game_version"))
+	if err != nil {
+		return err
+	}
+	backup, u := in.Bool("backup"), user(r)
+	if !canUpdateMods(r) || (backup && !sc.can(u, PermBackupCreate)) {
+		return api.ErrUnauthorized
+	}
+	if h.Versions != nil {
+		if hist, err := h.Versions.History(r.Context(), sc.Server.ID, 1); err == nil && len(hist) > 0 && hist[0].Running() {
+			return api.Conflict("Wait for the version switch to finish before updating.")
+		}
+	}
+	inst, plan, err := h.Mods.Update(r.Context(), sc.Server, sc.Node, modrinth.UpdateRequest{
+		ServerType: strings.ToUpper(in.String("server_type")), Kind: in.String("kind"), GameVersion: gv,
+		Files: stringsInput(in, "files"), Backup: backup, UserID: u.ID,
+	})
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(plan.Updates))
+	for _, up := range plan.Updates {
+		names = append(names, up.Title+" "+up.To)
+	}
+	h.log(r, serverEvent(r, "server:mods.update").Property("count", len(plan.Updates)).Property("projects", strings.Join(names, ", ")))
+	api.WriteJSON(w, http.StatusAccepted, map[string]any{"data": map[string]any{"install": inst, "plan": plan}})
+	return nil
+}
+
+func (h *Handler) removeMods(w http.ResponseWriter, r *http.Request) error {
+	if err := h.modsEnabled(r); err != nil {
+		return err
+	}
+	if err := authorize(r, PermFileDelete); err != nil {
+		return err
+	}
+	sc := srv(r)
+	if err := stateConflict(sc); err != nil {
+		return err
+	}
+	in, err := api.ReadInput(r)
+	if err != nil {
+		return err
+	}
+	if err := h.validator().Validate(r.Context(), in, modFolderRules); err != nil {
+		return err
+	}
+	files := stringsInput(in, "files")
+	if err := h.Mods.Remove(r.Context(), sc.Server, sc.Node, strings.ToUpper(in.String("server_type")), in.String("kind"), files); err != nil {
+		return err
+	}
+	h.log(r, serverEvent(r, "server:mods.remove").Property("count", len(files)).Property("files", strings.Join(files, ", ")))
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// stringsInput reads a validated array of strings.
+func stringsInput(in api.Input, key string) []string {
+	list, _ := in[key].([]any)
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }

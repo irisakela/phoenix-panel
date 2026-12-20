@@ -366,7 +366,8 @@
     "kinds": {
       "mod": "Mods",
       "plugin": "Plugins",
-      "modpack": "Modpacks"
+      "modpack": "Modpacks",
+      "update": "Update"
     },
     "search": {
       "mod": "Search mods",
@@ -447,7 +448,47 @@
     "history": "Install history",
     "noHistory": "Nothing installed yet",
     "noHistoryBody": "Mods, plugins and modpacks installed here show up in this list.",
-    "installed": "Installed"
+    "installed": "Installed",
+    "installedTab": "Installed",
+    "installedTitle": "Installed in {{dir}}/",
+    "checking": "Checking what is installed against Modrinth…",
+    "installedEmpty": {
+      "mod": "No mods installed",
+      "plugin": "No plugins installed"
+    },
+    "installedEmptyBody": "Jar files in the {{dir}} folder show up here.",
+    "installedCount": {
+      "mod_one": "{{count}} mod",
+      "mod_other": "{{count}} mods",
+      "plugin_one": "{{count}} plugin",
+      "plugin_other": "{{count}} plugins"
+    },
+    "updatesAvailable_one": "{{count}} update available",
+    "updatesAvailable_other": "{{count}} updates available",
+    "allUpToDate": "Everything is up to date",
+    "updateAll_one": "Update {{count}}",
+    "updateAll_other": "Update all ({{count}})",
+    "filterInstalled": "Filter installed",
+    "updateTo": "{{version}} available",
+    "upToDate": "Up to date",
+    "notOnModrinth": "Not from Modrinth",
+    "unread": "Could not be read",
+    "update": "Update",
+    "remove": "Remove",
+    "removeTitle": "Remove {{title}}?",
+    "removeBody": "This deletes {{path}} from the server.",
+    "removeHint": "Restart the server to unload it. Other mods that need it may stop working.",
+    "noMatch": "Nothing installed matches that.",
+    "more_one": "{{count}} more jar is not listed.",
+    "more_other": "{{count}} more jars are not listed.",
+    "installedSource": "Files are matched to Modrinth by their hash. Updates follow the Minecraft version above and never move to a less stable channel than the one installed.",
+    "updateTitle": "Update {{title}}",
+    "updateAllTitle_one": "Update {{count}} file",
+    "updateAllTitle_other": "Update {{count}} files",
+    "to": "to",
+    "updateWarning": "The new versions are downloaded from Modrinth, then the old files are deleted. New dependencies are added; ones already installed are kept. Restart the server afterwards to load them.",
+    "updateBackupHint": "The update waits for the backup to finish and stops if it fails.",
+    "updatingTitle": "Updating {{title}} {{version}}"
   },
   "players": {
     "title": "Players",

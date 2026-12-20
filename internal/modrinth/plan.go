@@ -107,6 +107,10 @@ type Plan struct {
 	TotalSize int64          `json:"total_size"`
 
 	overrides []override
+	// replace are old file names in replaceDir an update deletes once
+	// the new files are in place.
+	replace    []string
+	replaceDir string
 }
 
 type override struct {

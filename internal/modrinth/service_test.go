@@ -35,6 +35,8 @@ type fixture struct {
 	calls []string
 	state string
 	files []string
+	// contents are the files' bytes, by name, for the Installed tab.
+	contents map[string]string
 }
 
 func (f *fixture) Calls() []string {
@@ -59,9 +61,18 @@ func setup(t *testing.T) *fixture {
 		case r.Method == http.MethodGet && p == "/files/list-directory":
 			out := []map[string]any{}
 			for _, n := range f.files {
-				out = append(out, map[string]any{"name": n})
+				out = append(out, map[string]any{"name": n, "is_file": true, "size": len(f.contents[n]), "modified": "2024-01-01T00:00:00Z"})
 			}
 			json.NewEncoder(w).Encode(out)
+			return
+		case r.Method == http.MethodGet && p == "/files/contents":
+			c, ok := f.contents[strings.TrimPrefix(r.URL.Query().Get("file"), "/mods/")]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			f.calls = append(f.calls, "READ "+r.URL.Query().Get("file"))
+			io.WriteString(w, c)
 			return
 		case r.Method == http.MethodGet:
 			io.WriteString(w, `{"state":"`+f.state+`"}`)

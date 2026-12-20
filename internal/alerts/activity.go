@@ -38,6 +38,8 @@ var activityEvents = map[string]activityEvent{
 	"server:settings.rename":         {EventChanges, LevelInfo, "%s was renamed"},
 	"server:version.switch":          {EventChanges, LevelInfo, "%s switched to another version"},
 	"server:mods.install":            {EventChanges, LevelInfo, "Content from Modrinth was installed on %s"},
+	"server:mods.update":             {EventChanges, LevelInfo, "Mods or plugins on %s were updated from Modrinth"},
+	"server:mods.remove":             {EventChanges, LevelInfo, "Mods or plugins were removed from %s"},
 }
 
 // ActivityEvents lists the activity log events webhooks receive, by

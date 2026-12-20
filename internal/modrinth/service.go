@@ -89,7 +89,8 @@ type Service struct {
 	// BackupTimeout is how long to wait for the backup.
 	BackupTimeout time.Duration
 
-	wg sync.WaitGroup
+	wg     sync.WaitGroup
+	hashes hashMemo
 }
 
 // Wait blocks until every install started by this Service has finished.
@@ -213,16 +214,21 @@ func (s *Service) Start(ctx context.Context, srv *models.Server, node *models.No
 		return nil, nil, display("%s is already installed.", plan.Project.Title)
 	}
 
+	clean := req.CleanMods && plan.Kind == KindModpack
+	inst, err := s.begin(ctx, srv, node, plan, req.Backup, clean, req.UserID, fmt.Sprintf("Before installing %s", plan.Project.Title))
+	return inst, plan, err
+}
+
+// begin takes the backup if asked, records the install and runs it in
+// the background.
+func (s *Service) begin(ctx context.Context, srv *models.Server, node *models.Node, plan *Plan, backup, clean bool, userID uint32, backupName string) (*Install, error) {
 	status := StatusInstalling
 	var backupUUID *string
-	if req.Backup {
-		name := fmt.Sprintf("Before installing %s", plan.Project.Title)
-		if len(name) > 191 {
-			name = name[:191]
-		}
+	if backup {
+		name := trim(backupName, 191)
 		b, err := s.Backups.Initiate(ctx, srv, backups.Options{Name: &name})
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		backupUUID = &b.UUID
 		status = StatusBackup
@@ -232,20 +238,18 @@ func (s *Service) Start(ctx context.Context, srv *models.Server, node *models.No
 	total := len(plan.Files) + len(plan.overrides)
 	res, err := s.DB.ExecContext(ctx, `INSERT INTO phoenix_mod_installs (server_id, user_id, kind, project_id, project_title, version_id, version_name, files_total, skipped, backup_uuid, status, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		srv.ID, nullUser(req.UserID), plan.Kind, plan.Project.ID, title, plan.Version.ID, versionName, total, len(plan.Skipped), backupUUID, status, now, now)
+		srv.ID, nullUser(userID), plan.Kind, plan.Project.ID, title, plan.Version.ID, versionName, total, len(plan.Skipped), backupUUID, status, now, now)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	id, _ := res.LastInsertId()
 	srvCopy, nodeCopy := *srv, *node
-	clean := req.CleanMods && plan.Kind == KindModpack
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
 		s.run(uint64(id), &srvCopy, &nodeCopy, plan, backupUUID, clean)
 	}()
-	inst, err := s.Get(ctx, srv.ID, uint64(id))
-	return inst, plan, err
+	return s.Get(ctx, srv.ID, uint64(id))
 }
 
 // errText is an error's message for users.
@@ -373,5 +377,5 @@ func (s *Service) apply(ctx context.Context, id uint64, srv *models.Server, node
 			s.progress(ctx, id, done)
 		}
 	}
-	return nil
+	return s.removeReplaced(ctx, srv, node, plan)
 }

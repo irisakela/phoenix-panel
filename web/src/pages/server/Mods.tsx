@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Spinner, Table, Td, Toggle } from '../../components/ui'
+import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Spinner, Table, Td, Toggle } from '../../components/ui'
 import { api, useQuery } from '../../lib/api'
 import { bytes, relative } from '../../lib/format'
 import type { Resources } from '../../lib/types'
@@ -13,6 +13,7 @@ import { useServer } from './context'
 // is never installed.
 
 type KindID = 'mod' | 'plugin' | 'modpack'
+type Tab = KindID | 'installed'
 
 interface Kind {
   id: KindID
@@ -22,7 +23,7 @@ interface Kind {
 interface Install {
   id: number
   user: string | null
-  kind: KindID
+  kind: KindID | 'update'
   project_id: string
   title: string
   version_id: string
@@ -45,6 +46,8 @@ interface Info {
   history: Install[]
   can_install: boolean
   can_install_packs: boolean
+  can_update: boolean
+  can_remove: boolean
   can_clean_mods: boolean
   can_backup: boolean
   backups: { limit: number; used: number }
@@ -119,10 +122,14 @@ function Browser({ info, reload }: { info: Info; reload: () => Promise<void> }) 
   const [serverType, setServerType] = useState(known ?? 'PAPER')
   const [gameVersion, setGameVersion] = useState(info.game_version ?? '')
   const kinds = info.types[serverType] ?? []
-  const [kindID, setKind] = useState<KindID>(kinds[0]?.id ?? 'plugin')
-  const kind = kinds.find((k) => k.id === kindID) ?? kinds[0]
+  const [tab, setTab] = useState<Tab>(kinds[0]?.id ?? 'plugin')
+  const kind = kinds.find((k) => k.id === tab) ?? kinds[0]
+  // The folder the Installed tab lists: mods/ or plugins/.
+  const folder = kinds.find((k) => k.dir)
   const [watching, setWatching] = useState<number | null>(null)
   const runningID = watching ?? info.running?.id ?? null
+  // Bumped after an install, update or removal, to read the folder again.
+  const [changes, setChanges] = useState(0)
 
   return (
     <div className="space-y-6">
@@ -149,7 +156,7 @@ function Browser({ info, reload }: { info: Info; reload: () => Promise<void> }) 
                   aria-checked={serverType === id}
                   onClick={() => {
                     setServerType(id)
-                    setKind(info.types[id][0]?.id ?? 'mod')
+                    setTab(info.types[id][0]?.id ?? 'mod')
                   }}
                   className={`rounded-xl border px-3 py-2.5 text-start transition-colors max-md:min-h-14 ${
                     serverType === id ? 'border-ember-500/60 bg-ember-500/10' : 'border-tint/[0.08] bg-tint/[0.02] hover:bg-tint/[0.05]'
@@ -173,23 +180,37 @@ function Browser({ info, reload }: { info: Info; reload: () => Promise<void> }) 
           id={runningID}
           onFinished={async () => {
             setWatching(null)
+            setChanges((n) => n + 1)
             await reload()
           }}
         />
       )}
 
-      {kind && (
-        <Results
-          key={`${serverType}-${kind.id}-${gameVersion}`}
+      {tab === 'installed' && folder ? (
+        <Installed
+          key={`${serverType}-${folder.id}-${gameVersion}-${changes}`}
           info={info}
           serverType={serverType}
-          kinds={kinds}
-          kind={kind}
-          onKind={setKind}
+          tabs={<KindTabs kinds={kinds} tab={tab} onTab={setTab} />}
+          kind={folder}
           gameVersion={gameVersion}
           busy={runningID !== null}
           onStarted={setWatching}
+          onRemoved={() => setChanges((n) => n + 1)}
         />
+      ) : (
+        kind && (
+          <Results
+            key={`${serverType}-${kind.id}-${gameVersion}`}
+            info={info}
+            serverType={serverType}
+            tabs={<KindTabs kinds={kinds} tab={tab} onTab={setTab} />}
+            kind={kind}
+            gameVersion={gameVersion}
+            busy={runningID !== null}
+            onStarted={setWatching}
+          />
+        )
       )}
       <History info={info} />
     </div>
@@ -241,21 +262,41 @@ function useDebounced<T>(value: T, ms: number): T {
   return v
 }
 
+/** Tabs for each kind of content, plus Installed for the mods or plugins folder. */
+function KindTabs({ kinds, tab, onTab }: { kinds: Kind[]; tab: Tab; onTab: (t: Tab) => void }) {
+  const { t } = useTranslation('server')
+  const tabs: Tab[] = [...kinds.map((k) => k.id), ...(kinds.some((k) => k.dir) ? (['installed'] as const) : [])]
+  return (
+    <div role="tablist" className="flex gap-1 rounded-xl bg-tint/[0.04] p-1">
+      {tabs.map((id) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={id === tab}
+          onClick={() => onTab(id)}
+          className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors max-md:min-h-9 ${id === tab ? 'bg-ember-500/15 text-ember-400' : 'text-zinc-400 hover:text-zinc-200'}`}
+        >
+          {id === 'installed' ? t('mods.installedTab') : t(`mods.kinds.${id}`)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function Results({
   info,
   serverType,
-  kinds,
+  tabs,
   kind,
-  onKind,
   gameVersion,
   busy,
   onStarted,
 }: {
   info: Info
   serverType: string
-  kinds: Kind[]
+  tabs: ReactNode
   kind: Kind
-  onKind: (k: KindID) => void
   gameVersion: string
   busy: boolean
   onStarted: (id: number) => void
@@ -272,27 +313,7 @@ function Results({
   const canInstall = kind.id === 'modpack' ? info.can_install_packs : info.can_install
 
   return (
-    <Card
-      title={t('mods.browse')}
-      actions={
-        kinds.length > 1 && (
-          <div role="tablist" className="flex gap-1 rounded-xl bg-tint/[0.04] p-1">
-            {kinds.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                role="tab"
-                aria-selected={k.id === kind.id}
-                onClick={() => onKind(k.id)}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors max-md:min-h-9 ${k.id === kind.id ? 'bg-ember-500/15 text-ember-400' : 'text-zinc-400 hover:text-zinc-200'}`}
-              >
-                {t(`mods.kinds.${k.id}`)}
-              </button>
-            ))}
-          </div>
-        )
-      }
-    >
+    <Card title={t('mods.browse')} actions={tabs}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
           <Input
@@ -571,6 +592,283 @@ function InstallModal({
   )
 }
 
+interface InstalledVersion {
+  id: string
+  version_number: string
+  version_type: 'release' | 'beta' | 'alpha'
+  game_versions: string[]
+  date_published: string
+  file?: string
+}
+
+interface InstalledFile {
+  file: string
+  size: number
+  modified: string
+  project: { id: string; slug: string; title: string; icon_url: string } | null
+  version: InstalledVersion | null
+  update: InstalledVersion | null
+  unread?: boolean
+}
+
+interface UpdatePlan {
+  updates: { title: string; from: string; to: string; file: string }[]
+  files: PlannedFile[]
+  skipped: { name: string; path?: string; reason: string }[]
+}
+
+/** What is in the mods or plugins folder, with updates from Modrinth. */
+function Installed({
+  info,
+  serverType,
+  tabs,
+  kind,
+  gameVersion,
+  busy,
+  onStarted,
+  onRemoved,
+}: {
+  info: Info
+  serverType: string
+  tabs: ReactNode
+  kind: Kind
+  gameVersion: string
+  busy: boolean
+  onStarted: (id: number) => void
+  onRemoved: () => void
+}) {
+  const { t } = useTranslation('server')
+  const { base } = useServer()
+  const params = new URLSearchParams({ server_type: serverType, kind: kind.id, game_version: gameVersion })
+  const res = useQuery<{ data: { dir: string; files: InstalledFile[]; more: number } }>(`${base}/mods/installed?${params}`)
+  const [text, setText] = useState('')
+  const [updating, setUpdating] = useState<InstalledFile[] | null>(null)
+  const files = res.data?.data.files ?? []
+  const outdated = files.filter((f) => f.update)
+  const needle = text.trim().toLowerCase()
+  const shown = needle ? files.filter((f) => f.file.toLowerCase().includes(needle) || f.project?.title.toLowerCase().includes(needle)) : files
+  const remove = async (f: InstalledFile) => {
+    await api.post(`${base}/mods/remove`, { server_type: serverType, kind: kind.id, files: [f.file] })
+    onRemoved()
+  }
+
+  return (
+    <Card title={t('mods.installedTitle', { dir: kind.dir })} actions={tabs}>
+      <div className="space-y-4">
+        <ErrorText>{res.error?.message}</ErrorText>
+        {!res.data ? (
+          !res.error && (
+            <p className="flex items-center gap-2 text-sm text-zinc-400">
+              <Spinner small /> {t('mods.checking')}
+            </p>
+          )
+        ) : files.length === 0 ? (
+          <Empty title={t(kind.id === 'plugin' ? 'mods.installedEmpty.plugin' : 'mods.installedEmpty.mod')} body={t('mods.installedEmptyBody', { dir: kind.dir })} />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-zinc-300">
+                {t(kind.id === 'plugin' ? 'mods.installedCount.plugin' : 'mods.installedCount.mod', { count: files.length })}
+                <span className="mx-1.5 text-zinc-600" aria-hidden>
+                  ·
+                </span>
+                {outdated.length > 0 ? (
+                  <span className="text-amber-300">{t('mods.updatesAvailable', { count: outdated.length })}</span>
+                ) : (
+                  <span className="text-emerald-300">{t('mods.allUpToDate')}</span>
+                )}
+              </p>
+              {info.can_update && outdated.length > 0 && (
+                <Button size="sm" variant="primary" className="ms-auto max-sm:w-full" disabled={busy} onClick={() => setUpdating(outdated)}>
+                  {t('mods.updateAll', { count: outdated.length })}
+                </Button>
+              )}
+            </div>
+            {files.length > 8 && (
+              <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('mods.filterInstalled')} aria-label={t('mods.filterInstalled')} />
+            )}
+            <ul className="divide-y divide-tint/[0.06]">
+              {shown.map((f) => (
+                <li key={f.file} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0 sm:flex-nowrap">
+                  {f.project?.icon_url ? (
+                    <img src={f.project.icon_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-10 shrink-0 rounded-xl bg-tint/[0.04] object-cover" />
+                  ) : (
+                    <div className={`size-10 shrink-0 rounded-xl ${f.project ? 'phoenix-gradient opacity-60' : 'bg-tint/[0.06]'}`} aria-hidden />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {f.project ? (
+                        <a
+                          href={`https://modrinth.com/project/${f.project.slug || f.project.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium text-fg hover:underline"
+                        >
+                          {f.project.title}
+                        </a>
+                      ) : (
+                        <span className="font-medium break-all text-fg">{f.file}</span>
+                      )}
+                      {f.version && <span className="text-xs text-zinc-400 tabular-nums">{f.version.version_number}</span>}
+                      {f.update ? (
+                        <Badge tone="amber">
+                          <span className="inline-flex items-center gap-1">
+                            <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                              <path d="M12 19V5M5 12l7-7 7 7" />
+                            </svg>
+                            {t('mods.updateTo', { version: f.update.version_number })}
+                          </span>
+                        </Badge>
+                      ) : f.version ? (
+                        <Badge tone="green">{t('mods.upToDate')}</Badge>
+                      ) : (
+                        <Badge>{f.unread ? t('mods.unread') : t('mods.notOnModrinth')}</Badge>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate font-mono text-xs text-zinc-500">
+                      {f.project ? `${f.file} · ` : ''}
+                      {bytes(f.size)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+                    {info.can_update && f.update && (
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => setUpdating([f])}>
+                        {t('mods.update')}
+                      </Button>
+                    )}
+                    {info.can_remove && (
+                      <ConfirmButton
+                        label={t('mods.remove')}
+                        title={t('mods.removeTitle', { title: f.project?.title ?? f.file })}
+                        body={
+                          <>
+                            <p>{t('mods.removeBody', { path: `${kind.dir}/${f.file}` })}</p>
+                            <p className="mt-2 text-xs text-zinc-500">{t('mods.removeHint')}</p>
+                          </>
+                        }
+                        confirm={t('mods.remove')}
+                        disabled={busy}
+                        onConfirm={() => remove(f)}
+                      />
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {needle && shown.length === 0 && <p className="text-sm text-zinc-500">{t('mods.noMatch')}</p>}
+            {res.data.data.more > 0 && <p className="text-xs text-zinc-500">{t('mods.more', { count: res.data.data.more })}</p>}
+          </>
+        )}
+        <p className="text-xs text-zinc-500">{t('mods.installedSource')}</p>
+      </div>
+      {updating && (
+        <UpdateModal
+          files={updating}
+          info={info}
+          serverType={serverType}
+          kind={kind}
+          gameVersion={gameVersion}
+          onClose={() => setUpdating(null)}
+          onStarted={(id) => {
+            setUpdating(null)
+            onStarted(id)
+          }}
+        />
+      )}
+    </Card>
+  )
+}
+
+function UpdateModal({
+  files,
+  info,
+  serverType,
+  kind,
+  gameVersion,
+  onClose,
+  onStarted,
+}: {
+  files: InstalledFile[]
+  info: Info
+  serverType: string
+  kind: Kind
+  gameVersion: string
+  onClose: () => void
+  onStarted: (id: number) => void
+}) {
+  const { t } = useTranslation('server')
+  const { base } = useServer()
+  const backupRoom = info.backups.limit > info.backups.used
+  const [backup, setBackup] = useState(info.can_backup && backupRoom && files.length > 1)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const [skipped, setSkipped] = useState<UpdatePlan['skipped']>([])
+
+  const update = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const res = await api.post<{ data: { install: Install; plan: UpdatePlan } }>(`${base}/mods/update`, {
+        server_type: serverType,
+        kind: kind.id,
+        game_version: gameVersion || null,
+        files: files.map((f) => f.file),
+        backup,
+      })
+      setSkipped(res.data.plan.skipped)
+      onStarted(res.data.install.id)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const title = files.length === 1 ? t('mods.updateTitle', { title: files[0].project?.title ?? files[0].file }) : t('mods.updateAllTitle', { count: files.length })
+  return (
+    <Modal open title={title} onClose={onClose} wide>
+      <div className="space-y-4 text-sm">
+        <ul className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-tint/[0.06] p-2">
+          {files.map((f) => (
+            <li key={f.file} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 py-0.5">
+              <span className="font-medium text-zinc-100">{f.project?.title ?? f.file}</span>
+              <span className="text-xs text-zinc-400 tabular-nums">
+                {f.version?.version_number} <span aria-hidden>→</span>
+                <span className="sr-only">{t('mods.to')}</span> <span className="text-emerald-300">{f.update?.version_number}</span>
+              </span>
+              {f.update && f.update.version_type !== 'release' && <Badge tone="amber">{t(`mods.channels.${f.update.version_type}`)}</Badge>}
+              <span className="ms-auto font-mono text-xs text-zinc-500 max-sm:w-full">{f.update?.file ?? f.file}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-100/90">
+          <p>{t('mods.updateWarning')}</p>
+        </div>
+        {skipped.length > 0 && <p className="text-xs text-zinc-500">{t('mods.skipped', { count: skipped.length })}</p>}
+        <div className="flex flex-col gap-1">
+          <Toggle checked={backup} onChange={setBackup} label={t('version.backup')} />
+          {!info.can_backup ? (
+            <p className="ms-12 text-xs text-zinc-500">{t('version.backupNoPermission')}</p>
+          ) : !backupRoom ? (
+            <p className="ms-12 text-xs text-amber-300">{info.backups.limit === 0 ? t('version.backupNone') : t('version.backupFull')}</p>
+          ) : (
+            <p className="ms-12 text-xs text-zinc-500">{t('mods.updateBackupHint')}</p>
+          )}
+        </div>
+        <ErrorText>{error}</ErrorText>
+        <div className="flex flex-wrap items-center justify-end gap-2 max-sm:[&>*]:flex-1">
+          <Button variant="ghost" onClick={onClose}>
+            {t('ui.cancel', { ns: 'common' })}
+          </Button>
+          <Button variant="primary" busy={busy} disabled={backup && (!info.can_backup || !backupRoom)} onClick={() => void update()}>
+            {files.length === 1 ? t('mods.update') : t('mods.updateAll', { count: files.length })}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 const steps = ['backup', 'installing', 'done'] as const
 
 function Progress({ id, onFinished }: { id: number; onFinished: () => Promise<void> }) {
@@ -587,7 +885,7 @@ function Progress({ id, onFinished }: { id: number; onFinished: () => Promise<vo
   const shown = steps.filter((s) => s !== 'backup' || c.backup_uuid)
   const at = shown.indexOf(c.status === 'failed' ? 'installing' : c.status)
   return (
-    <Card title={t('mods.progressTitle', { title: c.title, version: c.version })}>
+    <Card title={t(c.kind === 'update' ? 'mods.updatingTitle' : 'mods.progressTitle', { title: c.title, version: c.version })}>
       <ol className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
         {shown.map((s, i) => {
           const done = i < at || c.status === 'done'

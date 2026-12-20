@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +20,13 @@ type fakeModrinth struct {
 	host     string
 	pack     []byte
 	searches []url.Values
+	// updateTypes are the release channels update checks asked for.
+	updateTypes []string
+}
+
+func sha1Hex(s string) string {
+	sum := sha1.Sum([]byte(s))
+	return hex.EncodeToString(sum[:])
 }
 
 func ptr(s string) *string { return &s }
@@ -44,7 +53,7 @@ func newFake(t *testing.T) *fakeModrinth {
 	versions := map[string][]Version{
 		"lithium": {
 			{ID: "lith2", ProjectID: "lithium", VersionNumber: "0.13-beta", VersionType: "beta", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("lithium-beta.jar")},
-			{ID: "lith1", ProjectID: "lithium", VersionNumber: "0.12", VersionType: "release", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("lithium.jar"),
+			{ID: "lith1", ProjectID: "lithium", VersionNumber: "0.12", VersionType: "release", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("lithium.jar"), DatePublished: "2024-06-01T00:00:00Z",
 				Dependencies: []Dependency{
 					{ProjectID: ptr("fabricapi"), DependencyType: "required"},
 					{ProjectID: ptr("sodium"), DependencyType: "required"},
@@ -55,7 +64,7 @@ func newFake(t *testing.T) *fakeModrinth {
 					{ProjectID: ptr("lithium"), DependencyType: "embedded"},
 				}},
 		},
-		"fabricapi": {{ID: "fapi1", ProjectID: "fabricapi", VersionNumber: "0.100", VersionType: "release", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("fabric-api.jar"),
+		"fabricapi": {{ID: "fapi1", ProjectID: "fabricapi", VersionNumber: "0.100", VersionType: "release", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("fabric-api.jar"), DatePublished: "2024-05-01T00:00:00Z",
 			Dependencies: []Dependency{{ProjectID: ptr("lithium"), DependencyType: "required"}}}},
 		"sodium": {{ID: "sod1", ProjectID: "sodium", VersionNumber: "0.6", VersionType: "release", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("sodium.jar")}},
 		"cloth":  {{ID: "cloth1", ProjectID: "cloth", VersionNumber: "15", VersionType: "release", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("cloth.jar")}},
@@ -111,6 +120,47 @@ func newFake(t *testing.T) *fakeModrinth {
 			return
 		}
 		writeJSON(w, v)
+	})
+	// Installed files, by the SHA-1 of their contents.
+	byID["lith0"] = Version{ID: "lith0", ProjectID: "lithium", VersionNumber: "0.11", VersionType: "release", GameVersions: []string{"1.21.1"}, Loaders: []string{"fabric"}, Files: file("lithium-old.jar"), DatePublished: "2024-01-01T00:00:00Z"}
+	hashed := map[string]string{sha1Hex("lith-old"): "lith0", sha1Hex("fapi"): "fapi1"}
+	latest := map[string]string{"lithium": "lith1", "fabricapi": "fapi1"}
+	mux.HandleFunc("POST /v2/version_files", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Hashes []string }
+		json.NewDecoder(r.Body).Decode(&body)
+		out := map[string]Version{}
+		for _, h := range body.Hashes {
+			if id, ok := hashed[h]; ok {
+				out[h] = byID[id]
+			}
+		}
+		writeJSON(w, out)
+	})
+	mux.HandleFunc("POST /v2/version_files/update", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Hashes       []string
+			VersionTypes []string `json:"version_types"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		f.updateTypes = append(f.updateTypes, body.VersionTypes...)
+		out := map[string]Version{}
+		for _, h := range body.Hashes {
+			if id, ok := hashed[h]; ok {
+				out[h] = byID[latest[byID[id].ProjectID]]
+			}
+		}
+		writeJSON(w, out)
+	})
+	mux.HandleFunc("/v2/projects", func(w http.ResponseWriter, r *http.Request) {
+		var ids []string
+		json.Unmarshal([]byte(r.URL.Query().Get("ids")), &ids)
+		out := []Project{}
+		for _, id := range ids {
+			if p, ok := projects[id]; ok {
+				out = append(out, p)
+			}
+		}
+		writeJSON(w, out)
 	})
 	mux.HandleFunc("/data/pack.mrpack", func(w http.ResponseWriter, r *http.Request) { w.Write(f.pack) })
 	f.host = strings.TrimPrefix(f.URL, "http://")
