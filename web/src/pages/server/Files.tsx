@@ -1,10 +1,12 @@
 // The file manager, laid out like Pterodactyl's: the path with a select-all
 // box, create/upload buttons, one row per file with a "⋯" actions menu, and a
 // bar of bulk actions at the bottom of the screen while files are selected.
-import { useRef, useState, type DragEvent } from 'react'
+// A filter box and sortable column headers help in big folders, and uploads
+// show a progress bar that can be cancelled.
+import { useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Button, Empty, ErrorText, Loading } from '../../components/ui'
+import { Button, Empty, ErrorText, Input, Loading, Select } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { bytes, relative } from '../../lib/format'
 import { useSite } from '../../lib/site'
@@ -12,6 +14,7 @@ import { useServer } from './context'
 import { Breadcrumbs, join, type FileObject } from './fileShared'
 import { MountDriveButton } from './MountDrive'
 import { ConfirmModal, Glyph, NameModal, paths, RowMenu } from './fileMenus'
+import { loadSort, saveSort, sendFiles, sortFiles, UploadAborted, type Sort, type SortKey, type UploadProgress } from './fileUpload'
 
 const archive = /\.(zip|tar|tar\.gz|tgz|gz|rar|7z|tar\.bz2|tbz2|tar\.xz|txz)$/i
 
@@ -44,11 +47,32 @@ export function Files() {
   const site = useSite()
   const canMount = !!site?.features.drive && can('file.sftp')
 
-  const files = (q.data?.data.map((d) => d.attributes) ?? []).sort((a, b) =>
-    a.is_file === b.is_file ? a.name.localeCompare(b.name) : a.is_file ? 1 : -1,
-  )
+  const [filter, setFilter] = useState('')
+  const [sort, setSortState] = useState<Sort>(loadSort)
+  const [progress, setProgress] = useState<UploadProgress>()
+  const cancelUpload = useRef<AbortController>(undefined)
+
+  const all = q.data?.data
+  const sorted = useMemo(() => sortFiles(all?.map((d) => d.attributes) ?? [], sort), [all, sort])
+  const needle = filter.trim().toLowerCase()
+  const files = useMemo(() => (needle ? sorted.filter((f) => f.name.toLowerCase().includes(needle)) : sorted), [sorted, needle])
+  const setSort = (key: SortKey, desc?: boolean) => {
+    // Clicking the active column flips its order; a new column starts A to Z,
+    // or largest and newest first for size and date.
+    const next = { key, desc: desc ?? (key === sort.key ? !sort.desc : key !== 'name') }
+    setSortState(next)
+    saveSort(next)
+  }
+  const changeFilter = (v: string) => {
+    setFilter(v)
+    // Keep only the selected files that stay visible, so a bulk delete never
+    // reaches files the filter hides.
+    const n = v.trim().toLowerCase()
+    if (n) setSelected((s) => s.filter((name) => name.toLowerCase().includes(n)))
+  }
   const open = (d: string) => {
     setSelected([])
+    setFilter('')
     setParams(d === '/' ? {} : { dir: d })
   }
   const refresh = async () => {
@@ -67,18 +91,18 @@ export function Files() {
     // (so the same file can be picked again) empties it before the upload runs.
     const picked = Array.from(list ?? [])
     if (picked.length === 0) return
+    const ctl = new AbortController()
+    cancelUpload.current = ctl
     return action.run(async () => {
-      const r = await api.get<Item<{ url: string }>>(`${base}/files/upload`)
-      const form = new FormData()
-      for (const f of picked) form.append('files', f, f.name)
-      const res = await fetch(`${r.attributes.url}&directory=${encodeURIComponent(dir)}`, { method: 'POST', body: form })
-      if (!res.ok) {
-        // Wings answers {"error": "..."}; show its reason when there is one.
-        const reason = await res
-          .json()
-          .then((b: { error?: string }) => b.error)
-          .catch(() => undefined)
-        throw new Error(reason ? `${t('files.uploadFailed')} ${reason}` : t('files.uploadFailed'))
+      try {
+        const r = await api.get<Item<{ url: string }>>(`${base}/files/upload`)
+        await sendFiles(`${r.attributes.url}&directory=${encodeURIComponent(dir)}`, picked, setProgress, ctl.signal, t('files.uploadFailed'))
+      } catch (e) {
+        if (e instanceof UploadAborted) return
+        throw e
+      } finally {
+        setProgress(undefined)
+        cancelUpload.current = undefined
       }
       await refresh()
     })
@@ -140,7 +164,69 @@ export function Files() {
           </div>
         )}
       </div>
+      {progress && (
+        <div className="glass flex items-center gap-3 rounded-xl px-4 py-3" role="status">
+          <Glyph d={paths.upload} className="size-5 shrink-0 text-ember-400" />
+          <div className="min-w-0 flex-1">
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="truncate text-zinc-200">
+                {progress.name ? t('files.uploadingName', { name: progress.name }) : t('files.uploadingCount', { count: progress.files })}
+              </span>
+              <span className="shrink-0 text-zinc-400 tabular-nums">
+                <span className="max-sm:hidden">{t('files.uploadedOf', { done: bytes(progress.loaded), total: bytes(progress.total) })} · </span>
+                {progress.total ? Math.floor((progress.loaded / progress.total) * 100) : 0}%
+              </span>
+            </div>
+            <div
+              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-tint/[0.06]"
+              role="progressbar"
+              aria-label={t('files.uploadProgress')}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress.total ? Math.floor((progress.loaded / progress.total) * 100) : 0}
+            >
+              <div className="phoenix-gradient h-full rounded-full transition-[width] duration-200" style={{ width: `${progress.total ? (progress.loaded / progress.total) * 100 : 0}%` }} />
+            </div>
+          </div>
+          <Button size="sm" onClick={() => cancelUpload.current?.abort()}>
+            {t('files.cancelUpload')}
+          </Button>
+        </div>
+      )}
       <ErrorText>{action.error ?? q.error?.message}</ErrorText>
+      {(sorted.length > 0 || filter) && (
+        <div className="flex items-center gap-2">
+          <Input
+            type="search"
+            value={filter}
+            onChange={(e) => changeFilter(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && changeFilter('')}
+            placeholder={t('files.filter')}
+            aria-label={t('files.filter')}
+            className="min-w-0 flex-1 py-1.5 sm:max-w-72"
+          />
+          {/* Phones have no column headers, so the sort is a menu there. */}
+          <Select
+            aria-label={t('files.sortBy')}
+            className="!w-40 shrink-0 py-1.5 sm:hidden"
+            value={`${sort.key}:${sort.desc ? 'desc' : 'asc'}`}
+            onChange={(e) => {
+              const [key, order] = e.target.value.split(':')
+              setSort(key as SortKey, order === 'desc')
+            }}
+          >
+            <option value="name:asc">{t('files.sortNameAsc')}</option>
+            <option value="name:desc">{t('files.sortNameDesc')}</option>
+            <option value="size:desc">{t('files.sortSizeDesc')}</option>
+            <option value="size:asc">{t('files.sortSizeAsc')}</option>
+            <option value="modified:desc">{t('files.sortNewest')}</option>
+            <option value="modified:asc">{t('files.sortOldest')}</option>
+          </Select>
+          {needle && (
+            <span className="whitespace-nowrap text-xs text-zinc-500 max-sm:hidden">{t('files.shown', { count: files.length, total: sorted.length })}</span>
+          )}
+        </div>
+      )}
       <div className="glass overflow-hidden rounded-xl">
         {q.loading && !q.data ? (
           <Loading />
@@ -148,6 +234,15 @@ export function Files() {
           <Empty title={t('files.empty')} />
         ) : (
           <ul className="divide-y divide-tint/[0.04]">
+            {sorted.length > 0 && (
+              <li className="flex items-center gap-3 px-4 py-2 text-xs font-medium tracking-wide text-zinc-500 uppercase max-sm:hidden">
+                <span className="size-4 shrink-0" />
+                <SortHeader label={t('files.name')} k="name" sort={sort} onSort={setSort} className="flex-1 ps-8" />
+                <SortHeader label={t('files.size')} k="size" sort={sort} onSort={setSort} className="w-24 justify-end" />
+                <SortHeader label={t('files.modified')} k="modified" sort={sort} onSort={setSort} className="w-36 justify-end max-md:hidden" />
+                <span className="size-9 shrink-0" />
+              </li>
+            )}
             {dir !== '/' && (
               <li>
                 <button
@@ -162,7 +257,7 @@ export function Files() {
               </li>
             )}
             {files.length === 0 && (
-              <li className="px-4 py-8 text-center text-sm text-zinc-500">{t('files.empty')}</li>
+              <li className="px-4 py-8 text-center text-sm text-zinc-500">{needle ? t('files.noMatch', { filter: filter.trim() }) : t('files.empty')}</li>
             )}
             {files.map((f) => {
               const isSel = selected.includes(f.name)
@@ -311,5 +406,29 @@ export function Files() {
         }}
       />
     </div>
+  )
+}
+
+function SortHeader({ label, k, sort, onSort, className }: { label: string; k: SortKey; sort: Sort; onSort: (k: SortKey) => void; className: string }) {
+  const active = sort.key === k
+  const end = className.includes('justify-end')
+  const arrow = active && (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="size-3" aria-hidden>
+      <path d={sort.desc ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+  return (
+    <span className={`flex shrink-0 ${className}`} aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+      <button
+        type="button"
+        onClick={() => onSort(k)}
+        className={`flex items-center gap-1 uppercase hover:text-zinc-200 ${active ? 'text-zinc-300' : ''}`}
+      >
+        {/* Right-aligned columns put the arrow first, so the label lines up with the values. */}
+        {end && arrow}
+        {label}
+        {!end && arrow}
+      </button>
+    </span>
   )
 }
