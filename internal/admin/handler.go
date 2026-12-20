@@ -22,6 +22,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/eggcatalog"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
@@ -37,6 +38,17 @@ type Handler struct {
 	Settings *settings.Store
 	Mailer   *mail.Mailer
 	Wings    *wings.Client
+	// Catalog lists eggs.pterodactyl.io; nil uses a shared default client.
+	Catalog *eggcatalog.Client
+}
+
+var defaultCatalog = &eggcatalog.Client{}
+
+func (h *Handler) catalog() *eggcatalog.Client {
+	if h.Catalog != nil {
+		return h.Catalog
+	}
+	return defaultCatalog
 }
 
 // Routes registers the admin routes. The caller authenticates the request
@@ -73,12 +85,15 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Delete("/nests/{nest}", w(h.deleteNest))
 	r.Post("/eggs", w(h.storeEgg))
 	r.Post("/eggs/import", w(h.importEgg))
+	r.Get("/eggs/catalog", w(h.listCatalog))
+	r.Post("/eggs/catalog/import", w(h.importFromCatalog))
 	r.Get("/eggs/{egg}", w(h.viewEgg))
 	r.Patch("/eggs/{egg}", w(h.updateEgg))
 	r.Delete("/eggs/{egg}", w(h.deleteEgg))
 	r.Patch("/eggs/{egg}/scripts", w(h.updateEggScripts))
 	r.Get("/eggs/{egg}/export", w(h.exportEgg))
 	r.Put("/eggs/{egg}/import", w(h.updateEggFromImport))
+	r.Put("/eggs/{egg}/catalog", w(h.updateEggFromCatalog))
 	r.Post("/eggs/{egg}/variables", w(h.storeVariable))
 	r.Patch("/eggs/{egg}/variables/{variable}", w(h.updateVariable))
 	r.Delete("/eggs/{egg}/variables/{variable}", w(h.deleteVariable))

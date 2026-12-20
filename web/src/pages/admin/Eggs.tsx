@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Select, SuccessText, Textarea, Toggle } from '../../components/ui'
 import { api, useAction, useQuery, type List } from '../../lib/api'
 import { A, P, type Data, type Egg, type EggRow, type EggVariable, type Nest } from './common'
+import { CatalogPicker, type CatalogEgg } from './EggCatalog'
 import { EggFilePicker } from './Nests'
 
 interface Sibling {
@@ -91,7 +92,7 @@ function EggEditor({ id }: { id: number }) {
               {t('eggs.export')}
             </a>
             <Button size="sm" onClick={() => setUpdating(true)}>
-              {t('eggs.updateFromFile')}
+              {t('eggs.update')}
             </Button>
             <ConfirmButton
               label={t('ui.delete', { ns: 'common' })}
@@ -117,7 +118,7 @@ function EggEditor({ id }: { id: number }) {
       {tab === 'config' && <ConfigForm key={d.egg.id} detail={d} nest={d.egg.nest} siblings={d.siblings} onSaved={q.reload} />}
       {tab === 'variables' && <Variables egg={d.egg.id} variables={d.variables} onSaved={q.reload} />}
       {tab === 'script' && <ScriptForm detail={d} onSaved={q.reload} />}
-      {updating && <UpdateModal url={url} onClose={() => setUpdating(false)} onSaved={q.reload} />}
+      {updating && <UpdateModal url={url} name={d.egg.name} onClose={() => setUpdating(false)} onSaved={q.reload} />}
     </div>
   )
 }
@@ -401,28 +402,47 @@ function ScriptForm({ detail, onSaved }: { detail: EggDetail; onSaved: () => Pro
   )
 }
 
-function UpdateModal({ url, onClose, onSaved }: { url: string; onClose: () => void; onSaved: () => Promise<void> }) {
+function UpdateModal({ url, name, onClose, onSaved }: { url: string; name: string; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('admin')
+  const [from, setFrom] = useState<'file' | 'catalog'>('file')
   const [egg, setEgg] = useState('')
+  const [picked, setPicked] = useState<CatalogEgg>()
   const a = useAction()
   return (
-    <Modal open title={t('eggs.updateFromFile')} onClose={onClose}>
+    <Modal open title={t('eggs.update')} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (ev) => {
           ev.preventDefault()
-          if (await a.run(() => api.put(`${url}/import`, { egg }))) {
+          const ok = await a.run(() => (from === 'file' ? api.put(`${url}/import`, { egg }) : api.put(`${url}/catalog`, { id: picked?.id })))
+          if (ok) {
             await onSaved()
             onClose()
           }
         }}
       >
         <p className="text-sm text-zinc-400">{t('eggs.updateHint')}</p>
-        <EggFilePicker onFile={setEgg} />
+        <div className="flex gap-1.5" role="radiogroup" aria-label={t('eggs.update')}>
+          {(['file', 'catalog'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={from === k}
+              onClick={() => setFrom(k)}
+              className={`rounded-full px-3 py-1 text-xs font-medium ring-1 transition max-md:min-h-9 ${
+                from === k ? 'bg-ember-500/15 text-ember-400 ring-ember-500/40' : 'text-zinc-400 ring-tint/10 hover:bg-tint/5'
+              }`}
+            >
+              {k === 'file' ? t('eggs.fromFile') : t('eggs.fromCatalog')}
+            </button>
+          ))}
+        </div>
+        {from === 'file' ? <EggFilePicker onFile={setEgg} /> : <CatalogPicker initial={name} value={picked} onChange={setPicked} />}
         <ErrorText>{a.error}</ErrorText>
         <div className="flex justify-end">
-          <Button type="submit" variant="primary" busy={a.busy} disabled={!egg}>
-            {t('eggs.updateFromFile')}
+          <Button type="submit" variant="primary" busy={a.busy} disabled={from === 'file' ? !egg : !picked}>
+            {t('eggs.update')}
           </Button>
         </div>
       </form>

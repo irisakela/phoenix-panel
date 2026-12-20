@@ -29,6 +29,7 @@ const AdminServers = lazy(() => import('./pages/admin/Servers').then((m) => ({ d
 const AdminServerView = lazy(() => import('./pages/admin/Servers').then((m) => ({ default: m.AdminServerView })))
 const AdminApiKeys = lazy(() => import('./pages/admin/ApiKeys').then((m) => ({ default: m.AdminApiKeys })))
 const AdminDatabases = lazy(() => import('./pages/admin/Databases').then((m) => ({ default: m.AdminDatabases })))
+const AdminEggCatalog = lazy(() => import('./pages/admin/EggCatalog').then((m) => ({ default: m.AdminEggCatalog })))
 const AdminEggView = lazy(() => import('./pages/admin/Eggs').then((m) => ({ default: m.AdminEggView })))
 const AdminMounts = lazy(() => import('./pages/admin/Mounts').then((m) => ({ default: m.AdminMounts })))
 const AdminMountView = lazy(() => import('./pages/admin/Mounts').then((m) => ({ default: m.AdminMountView })))
@@ -124,6 +125,7 @@ const router = createBrowserRouter([
           { path: 'infrastructure', element: <AdminInfrastructure /> },
           { path: 'locations', element: <AdminLocations /> },
           { path: 'nests', element: <AdminNests /> },
+          { path: 'eggs/catalog', element: <AdminEggCatalog /> },
           { path: 'eggs/:eggId', element: <AdminEggView /> },
           { path: 'databases', element: <AdminDatabases /> },
           { path: 'mounts', element: <AdminMounts /> },

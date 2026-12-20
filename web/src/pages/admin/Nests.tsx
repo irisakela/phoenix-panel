@@ -16,7 +16,13 @@ export function AdminNests() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-zinc-400">{t('nests.hint')}</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/admin/eggs/catalog"
+            className="inline-flex items-center rounded-xl px-2.5 py-1 text-xs font-medium text-zinc-300 ring-1 ring-tint/10 hover:bg-tint/5 max-md:min-h-9 max-md:px-3 max-md:text-sm"
+          >
+            {t('catalog.browse')}
+          </Link>
           <Button size="sm" onClick={() => setImporting(true)}>
             {t('eggs.import')}
           </Button>
@@ -118,7 +124,7 @@ export function EggFilePicker({ onFile }: { onFile: (text: string, name: string)
   )
 }
 
-function ImportModal({ nests, onClose }: { nests: Nest[]; onClose: () => void }) {
+export function ImportModal({ nests, onClose }: { nests: Nest[]; onClose: () => void }) {
   const { t } = useTranslation('admin')
   const navigate = useNavigate()
   const [nest, setNest] = useState(nests[0] ? String(nests[0].id) : '')
