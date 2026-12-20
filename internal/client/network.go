@@ -18,14 +18,15 @@ func allocationString(a *models.Allocation) string { return fmt.Sprintf("%s:%d",
 
 // freshAllocationItem is the client AllocationTransformer, which reads
 // is_default from a freshly loaded server.
-func (h *Handler) freshAllocationItem(ctx context.Context, a *models.Allocation) (api.Item, error) {
+func (h *Handler) freshAllocationItem(r *http.Request, a *models.Allocation) (api.Item, error) {
+	ctx := r.Context()
 	var s models.Server
 	if a.ServerID != nil {
 		if err := h.DB.GetContext(ctx, &s, "SELECT * FROM servers WHERE id = ?", *a.ServerID); err != nil {
 			return api.Item{}, err
 		}
 	}
-	return allocationItem(a, &s), nil
+	return allocationItem(a, &s, h.hideIPs(r)), nil
 }
 
 func (h *Handler) listAllocations(w http.ResponseWriter, r *http.Request) error {
@@ -39,7 +40,7 @@ func (h *Handler) listAllocations(w http.ResponseWriter, r *http.Request) error 
 	}
 	list := api.List{}
 	for i := range allocs {
-		list.Data = append(list.Data, allocationItem(&allocs[i], sc.Server))
+		list.Data = append(list.Data, allocationItem(&allocs[i], sc.Server, h.hideIPs(r)))
 	}
 	api.WriteJSON(w, http.StatusOK, list)
 	return nil
@@ -70,7 +71,7 @@ func (h *Handler) updateAllocation(w http.ResponseWriter, r *http.Request) error
 		h.log(r, serverEvent(r, "server:allocation.notes").Subject(models.MorphAllocation, uint64(a.ID)).
 			Property("allocation", allocationString(a)).Property("old", original).Property("new", notes))
 	}
-	it, err := h.freshAllocationItem(r.Context(), a)
+	it, err := h.freshAllocationItem(r, a)
 	if err != nil {
 		return err
 	}
@@ -88,7 +89,7 @@ func (h *Handler) setPrimaryAllocation(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	h.log(r, serverEvent(r, "server:allocation.primary").Subject(models.MorphAllocation, uint64(a.ID)).Property("allocation", allocationString(a)))
-	it, err := h.freshAllocationItem(r.Context(), a)
+	it, err := h.freshAllocationItem(r, a)
 	if err != nil {
 		return err
 	}
@@ -115,7 +116,7 @@ func (h *Handler) storeAllocation(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	h.log(r, serverEvent(r, "server:allocation.create").Subject(models.MorphAllocation, uint64(a.ID)).Property("allocation", allocationString(a)))
-	it, err := h.freshAllocationItem(ctx, a)
+	it, err := h.freshAllocationItem(r, a)
 	if err != nil {
 		return err
 	}

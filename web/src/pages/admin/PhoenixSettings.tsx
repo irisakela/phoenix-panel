@@ -4,6 +4,7 @@ import { SsoIcon } from '../../components/SsoIcon'
 import { Button, Card, Copyable, ErrorText, Field, Input, Loading, SuccessText, Toggle } from '../../components/ui'
 import { api, useAction, useQuery } from '../../lib/api'
 import { P } from './common'
+import { refreshSite } from '../../lib/site'
 import { Webhooks } from '../../components/Webhooks'
 
 // Phoenix-only settings: sign-in providers, server splitting,
@@ -19,7 +20,7 @@ interface Response {
   }
 }
 
-type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring'
+type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'privacy' | 'monitoring'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -48,6 +49,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
     nodes: ['phoenix:node_health:'],
     versions: ['phoenix:versions:'],
     drive: ['phoenix:drive:'],
+    privacy: ['phoenix:privacy:'],
     monitoring: ['phoenix:stats:', 'phoenix:alerts:'],
   }[section]
 
@@ -63,6 +65,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
       setSaved(true)
       setSecrets({})
       await reload()
+      if (section === 'privacy') await refreshSite()
     }
   }
 
@@ -224,6 +227,19 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
           <p className="text-sm text-zinc-400">{t('settings.drive.hint')}</p>
           {toggle('phoenix:drive:enabled', t('settings.drive.enabled'))}
           <p className="text-xs text-zinc-500">{t('settings.drive.note')}</p>
+          {footer}
+        </div>
+      </Card>
+    )
+  }
+  if (section === 'privacy') {
+    body = (
+      <Card title={t('settings.privacy.title')}>
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">{t('settings.privacy.hint')}</p>
+          {toggle('phoenix:privacy:hide_ips', t('settings.privacy.hideIps'))}
+          <p className="text-xs text-zinc-500">{t('settings.privacy.users')}</p>
+          <p className="text-xs text-zinc-500">{t('settings.privacy.admins')}</p>
           {footer}
         </div>
       </Card>

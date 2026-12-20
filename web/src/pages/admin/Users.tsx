@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Table, Td, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type List } from '../../lib/api'
 import { dateTime } from '../../lib/format'
+import { Sensitive } from '../../lib/privacy'
 import { A, type User } from './common'
 
 export function AdminUsers() {
@@ -43,7 +44,9 @@ export function AdminUsers() {
                   {u.root_admin && <Badge tone="ember">{t('users.admin')}</Badge>}
                   {u['2fa'] && <Badge tone="green">2FA</Badge>}
                 </p>
-                <p className="text-xs text-zinc-500">{u.email}</p>
+                <p className="text-xs text-zinc-500">
+                  <Sensitive value={u.email} kind="email" />
+                </p>
               </Td>
               <Td className="text-zinc-300">{`${u.first_name} ${u.last_name}`}</Td>
               <Td className="text-zinc-400">{dateTime(u.created_at)}</Td>

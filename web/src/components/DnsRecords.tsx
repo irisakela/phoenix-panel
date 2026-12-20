@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Copyable, ErrorText, Field, Input, Loading, Modal, Select, Table, Td, Toggle } from './ui'
 import { api, useAction, useQuery } from '../lib/api'
 import { relativeName, type DnsRecord, type ServerDomain } from '../lib/domains'
+import { Sensitive, useMaskIps } from '../lib/privacy'
 
 // DNS records: the records a user adds at their own DNS provider, and the
 // record editor for Cloudflare domains (admins and domain owners).
@@ -11,6 +12,7 @@ import { relativeName, type DnsRecord, type ServerDomain } from '../lib/domains'
 /** The records to add at a DNS provider, with copy buttons. */
 export function RecordsToAdd({ records, domain }: { records: DnsRecord[]; domain: string }) {
   const { t } = useTranslation('domains')
+  const mask = useMaskIps()
   const value = (r: DnsRecord) =>
     r.type === 'SRV' ? t('records.srvValue', { priority: r.priority ?? 0, weight: r.weight ?? 0, port: r.port ?? 0, target: r.content }) : r.content
   return (
@@ -36,10 +38,10 @@ export function RecordsToAdd({ records, domain }: { records: DnsRecord[]; domain
               <td className="px-3 py-2 break-all">
                 {r.type === 'SRV' ? (
                   <div className="space-y-0.5 font-mono text-zinc-300">
-                    <div>{value(r)}</div>
+                    <div>{mask(value(r))}</div>
                   </div>
                 ) : (
-                  <Copyable value={r.content} />
+                  <Sensitive value={r.content} copy />
                 )}
               </td>
             </tr>
@@ -116,7 +118,9 @@ export function ZoneRecords({ base, back }: { base: string; back: string }) {
                     )}
                   </Td>
                   <Td>
-                    <div className="max-w-md font-mono text-xs break-all text-zinc-300">{value(r)}</div>
+                    <div className="max-w-md font-mono text-xs break-all text-zinc-300">
+                      <Sensitive value={value(r)} />
+                    </div>
                     {r.proxied && (
                       <span className="mt-1 inline-block">
                         <Badge tone="amber">{t('admin.proxiedShort')}</Badge>

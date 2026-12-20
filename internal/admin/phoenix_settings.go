@@ -11,6 +11,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/modrinth"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
+	"github.com/sylphiras/phoenix-panel/internal/privacy"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
 	"github.com/sylphiras/phoenix-panel/internal/stats"
@@ -65,6 +66,7 @@ func phoenixRules() api.Rules {
 		{Field: domains.KeyMaxPerUser, Rules: "sometimes|required|integer|between:0,100"},
 		{Field: domains.KeyPanelAddress, Rules: "sometimes|nullable|string|max:191"},
 		{Field: drive.KeyEnabled, Rules: boolRule()},
+		{Field: privacy.KeyHideIPs, Rules: boolRule()},
 	}
 	for _, k := range theme.ColorKeys {
 		rules = append(rules, api.FieldRules{Field: k, Rules: "sometimes|required|string|regex:/^#[0-9a-fA-F]{6}$/"})
@@ -117,6 +119,7 @@ func phoenixAttributes() map[string]string {
 		domains.KeyMaxPerUser:    "Domains per user",
 		domains.KeyPanelAddress:  "Panel address for websites",
 		drive.KeyEnabled:         "Mount as drive",
+		privacy.KeyHideIPs:       "Hide IP addresses",
 		theme.KeyFaviconURL:      "Favicon URL",
 		theme.KeyDefaultMode:     "Default theme",
 		theme.KeyAccent:          "Accent color",

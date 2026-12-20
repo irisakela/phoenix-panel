@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Table, Td, Textarea, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { mib } from '../../lib/format'
+import { Sensitive, useMaskIps } from '../../lib/privacy'
 import { A, P, num, type Location, type Node } from './common'
 
 export function AdminNodes() {
@@ -36,7 +37,9 @@ export function AdminNodes() {
                   {n.name}
                 </Link>
               </Td>
-              <Td className="font-mono text-xs text-zinc-400">{`${n.scheme}://${n.fqdn}:${n.daemon_listen}`}</Td>
+              <Td className="font-mono text-xs text-zinc-400">
+                <Sensitive value={`${n.scheme}://${n.fqdn}:${n.daemon_listen}`} kind="host" />
+              </Td>
               <Td className="text-zinc-400 tabular-nums">{mib(n.memory, '∞')}</Td>
               <Td className="text-zinc-400 tabular-nums">{mib(n.disk, '∞')}</Td>
               <Td className="text-end">
@@ -220,7 +223,9 @@ export function AdminNodeView() {
         <dl className="grid gap-4 text-sm sm:grid-cols-4">
           <div>
             <dt className="text-xs text-zinc-500">{t('nodes.fqdn')}</dt>
-            <dd className="font-mono text-zinc-200">{`${n.scheme}://${n.fqdn}:${n.daemon_listen}`}</dd>
+            <dd className="font-mono text-zinc-200">
+              <Sensitive value={`${n.scheme}://${n.fqdn}:${n.daemon_listen}`} kind="host" />
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-zinc-500">{t('nodes.memory')}</dt>
@@ -258,6 +263,7 @@ export function AdminNodeView() {
 
 function Allocations({ url }: { url: string }) {
   const { t } = useTranslation('admin')
+  const mask = useMaskIps()
   const [page, setPage] = useState(1)
   const q = useQuery<List<AdminAllocation>>(`${url}${qs({ page, per_page: 50 })}`)
   const [form, setForm] = useState({ ip: '', ports: '', alias: '' })
@@ -303,8 +309,10 @@ function Allocations({ url }: { url: string }) {
           <Table head={[t('allocations.address'), t('allocations.alias'), '']}>
             {list.map((al) => (
               <tr key={al.id}>
-                <Td className="font-mono text-xs text-zinc-200">{`${al.ip}:${al.port}`}</Td>
-                <Td className="text-zinc-400">{al.alias}</Td>
+                <Td className="font-mono text-xs text-zinc-200">
+                  <Sensitive value={`${al.ip}:${al.port}`} />
+                </Td>
+                <Td className="text-zinc-400">{al.alias && <Sensitive value={al.alias} />}</Td>
                 <Td className="text-end">
                   {al.assigned ? (
                     <Badge tone="ember">{t('allocations.assigned')}</Badge>
@@ -312,7 +320,7 @@ function Allocations({ url }: { url: string }) {
                     <ConfirmButton
                       label={t('ui.delete', { ns: 'common' })}
                       title={t('allocations.deleteTitle')}
-                      body={t('allocations.deleteBody', { address: `${al.ip}:${al.port}` })}
+                      body={t('allocations.deleteBody', { address: mask(`${al.ip}:${al.port}`) })}
                       onConfirm={async () => (await api.del(`${url}/${al.id}`), await q.reload())}
                     />
                   )}

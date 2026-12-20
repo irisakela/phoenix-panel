@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Badge, Button, Card, Empty, ErrorText, Loading, Meter, Table, Td } from '../../components/ui'
 import { api, useAction, useQuery } from '../../lib/api'
 import { bytes, relative } from '../../lib/format'
+import { Sensitive, useMaskIps } from '../../lib/privacy'
 import { P, type Data } from './common'
 
 // The admin infrastructure map: the panel in the middle, nodes around it
@@ -405,6 +406,7 @@ const FIT: View = { x: 0, y: 0, k: 1 }
 
 function MapView({ m, sel, onSelect }: { m: InfraMap; sel: Selection; onSelect: (s: Selection) => void }) {
   const { t } = useTranslation('infra')
+  const mask = useMaskIps()
   const [showServers, setShowServers] = useState(true)
   const [showHosts, setShowHosts] = useState(true)
   const [showLatency, setShowLatency] = useState(true)
@@ -827,7 +829,7 @@ function MapView({ m, sel, onSelect }: { m: InfraMap; sel: Selection; onSelect: 
                       }}
                       onKeyDown={activate({ kind: 'server', id: s.id })}
                     >
-                      <title>{`${s.name} · ${t(`state.${stateKey(s.state)}`)}${s.address ? ` · ${s.address}` : ''}`}</title>
+                      <title>{`${s.name} · ${t(`state.${stateKey(s.state)}`)}${s.address ? ` · ${mask(s.address)}` : ''}`}</title>
                       <circle cx={p.x} cy={p.y} r={DOT_R + 3} fill="transparent" />
                       <circle cx={p.x} cy={p.y} r={selected ? DOT_R + 1.5 : DOT_R} className={`${serverFill(s)} ${selected ? 'stroke-ember-400' : 'stroke-transparent'}`} strokeWidth={2} />
                     </g>
@@ -1018,6 +1020,7 @@ function Details({
   hostsById: Map<number, InfraHost>
 }) {
   const { t } = useTranslation('infra')
+  const mask = useMaskIps()
   const node = sel?.kind === 'node' ? nodesById.get(sel.id) : undefined
   const server = sel?.kind === 'server' ? serversById.get(sel.id) : undefined
   const host = sel?.kind === 'host' ? hostsById.get(sel.id) : undefined
@@ -1053,7 +1056,9 @@ function Details({
         {header(node.name, loc?.short, <StatusBadge status={node.status} />)}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-xs">
           <Item label={t('detail.endpoint')} wide>
-            <span className="font-mono break-all">{`${node.scheme}://${node.fqdn}:${node.daemon_listen}`}</span>
+            <span className="font-mono break-all">
+              <Sensitive value={`${node.scheme}://${node.fqdn}:${node.daemon_listen}`} kind="host" />
+            </span>
             {node.behind_proxy && <span className="text-zinc-500"> · {t('detail.behindProxy')}</span>}
           </Item>
           <Item label={t('detail.latency')}>{node.latency_ms !== null && node.status !== 'offline' ? `${node.latency_ms} ms` : '–'}</Item>
@@ -1097,8 +1102,8 @@ function Details({
             <ul className="space-y-1 text-xs">
               {node.addresses.map((a) => (
                 <li key={a.ip} className="flex justify-between gap-3">
-                  <span className="truncate font-mono text-zinc-300" title={a.alias ? `${a.alias} (${a.ip})` : a.ip}>
-                    {a.alias || a.ip}
+                  <span className="truncate font-mono text-zinc-300" title={mask(a.alias ? `${a.alias} (${a.ip})` : a.ip)}>
+                    <Sensitive value={a.alias || a.ip} />
                   </span>
                   <span className={`shrink-0 tabular-nums ${a.used >= a.ports ? 'text-rose-400' : 'text-zinc-500'}`}>{t('detail.ports', { used: a.used, total: a.ports })}</span>
                 </li>
@@ -1146,7 +1151,7 @@ function Details({
             )}
           </Item>
           <Item label={t('detail.address')}>
-            <span className="font-mono break-all">{server.address || '–'}</span>
+            <span className="font-mono break-all">{server.address ? <Sensitive value={server.address} /> : '–'}</span>
           </Item>
           <Item label={t('detail.traffic')} wide>
             {server.rx_rate !== null ? t('detail.trafficValue', { rx: bytes(server.rx_rate), tx: bytes(server.tx_rate) }) : '–'}
@@ -1268,6 +1273,7 @@ function ServerBadge({ s }: { s: InfraServer }) {
 function ServerList({ servers, onSelect }: { servers: InfraServer[]; onSelect: (s: Selection) => void }) {
   const [all, setAll] = useState(false)
   const { t } = useTranslation('infra')
+  const mask = useMaskIps()
   const shown = all ? servers : servers.slice(0, 12)
   if (servers.length === 0) return <p className="text-xs text-zinc-500">–</p>
   return (
@@ -1279,7 +1285,7 @@ function ServerList({ servers, onSelect }: { servers: InfraServer[]; onSelect: (
               <circle cx={5} cy={5} r={5} className={serverFill(s)} />
             </svg>
             <span className="min-w-0 flex-1 truncate text-zinc-200">{s.name}</span>
-            <span className="shrink-0 font-mono text-zinc-500">{s.address}</span>
+            <span className="shrink-0 font-mono text-zinc-500">{mask(s.address)}</span>
           </button>
         </li>
       ))}
@@ -1413,7 +1419,7 @@ function Network({ m, onSelect }: { m: InfraMap; onSelect: (s: Selection) => voi
                 </button>
               </Td>
               <Td className="font-mono text-xs text-zinc-400">
-                {`${n.scheme}://${n.fqdn}:${n.daemon_listen}`}
+                <Sensitive value={`${n.scheme}://${n.fqdn}:${n.daemon_listen}`} kind="host" />
                 {n.behind_proxy && <span className="ms-1 font-sans text-zinc-500">({t('detail.behindProxy')})</span>}
               </Td>
               <Td className="text-zinc-400 tabular-nums">{n.daemon_sftp}</Td>
@@ -1427,7 +1433,9 @@ function Network({ m, onSelect }: { m: InfraMap; onSelect: (s: Selection) => voi
                   <ul className="space-y-0.5">
                     {n.addresses.map((a) => (
                       <li key={a.ip} className="whitespace-nowrap">
-                        <span className="font-mono text-zinc-300">{a.alias || a.ip}</span>{' '}
+                        <span className="font-mono text-zinc-300">
+                          <Sensitive value={a.alias || a.ip} />
+                        </span>{' '}
                         <span className={a.used >= a.ports ? 'text-rose-400' : 'text-zinc-500'}>{t('detail.ports', { used: a.used, total: a.ports })}</span>
                       </li>
                     ))}

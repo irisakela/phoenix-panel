@@ -91,5 +91,12 @@
     "removeBody": "You will no longer be able to sign in with this passkey. Also delete it from your device or password manager.",
     "cancelled": "The passkey prompt was closed before it finished.",
     "unsupported": "This browser does not support passkeys."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "hint": "Hide IP addresses, email addresses and node addresses across the panel, so they stay private while you stream or share your screen. This includes IPs in the server console.",
+    "hideSensitive": "Hide sensitive info",
+    "reveal": "Click a hidden value to show it, and the eye beside it to hide it again. The setting is saved with your account, so it applies on every device you sign in on.",
+    "panelHides": "This panel also hides IP addresses from users. Connect with your server's domain if it has one."
   }
 }

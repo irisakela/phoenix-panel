@@ -52,12 +52,14 @@ func (h *Handler) eggImages(r *http.Request, eggID uint32) (json.RawMessage, []s
 	return json.RawMessage(raw), values, nil
 }
 
+// primaryAllocation loads the server's primary allocation for showing the
+// startup command, without its IP address when the user may not see it.
 func (h *Handler) primaryAllocation(r *http.Request, s *models.Server) *models.Allocation {
 	var a models.Allocation
 	if err := h.DB.GetContext(r.Context(), &a, "SELECT * FROM allocations WHERE id = ?", s.AllocationID); err != nil {
 		return nil
 	}
-	return &a
+	return maskedAllocation(&a, h.hideIPs(r))
 }
 
 func (h *Handler) startup(w http.ResponseWriter, r *http.Request) error {

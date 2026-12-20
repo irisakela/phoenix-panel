@@ -17,14 +17,14 @@ interface MailResponse {
   data: { driver: string; settings: Record<string, string | number>; password_set: boolean }
 }
 
-type Section = 'general' | 'appearance' | 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring'
+type Section = 'general' | 'appearance' | 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'privacy' | 'monitoring'
 
 export function AdminSettings() {
   const { t } = useTranslation('admin')
   const { t: tm } = useTranslation('monitoring')
   const [section, setSection] = useState<Section>(() => {
     const h = window.location.hash.slice(1)
-    return (['general', 'appearance', 'sso', 'splitting', 'nodes', 'versions', 'drive', 'monitoring'] as const).find((x) => x === h) ?? 'general'
+    return (['general', 'appearance', 'sso', 'splitting', 'nodes', 'versions', 'drive', 'privacy', 'monitoring'] as const).find((x) => x === h) ?? 'general'
   })
   const q = useQuery<SettingsResponse>(`${P}/settings`)
   const go = (s: Section) => {
@@ -34,7 +34,7 @@ export function AdminSettings() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-1 rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-1 text-sm sm:inline-flex">
-        {(['general', 'appearance', 'sso', 'splitting', 'nodes', 'versions', 'drive', 'monitoring'] as const).map((s) => (
+        {(['general', 'appearance', 'sso', 'splitting', 'nodes', 'versions', 'drive', 'privacy', 'monitoring'] as const).map((s) => (
           <button
             key={s}
             type="button"
@@ -64,6 +64,7 @@ export function AdminSettings() {
       {section === 'nodes' && <PhoenixSettings section="nodes" />}
       {section === 'versions' && <PhoenixSettings section="versions" />}
       {section === 'drive' && <PhoenixSettings section="drive" />}
+      {section === 'privacy' && <PhoenixSettings section="privacy" />}
       {section === 'monitoring' && <PhoenixSettings section="monitoring" />}
     </div>
   )

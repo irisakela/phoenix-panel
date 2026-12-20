@@ -10,6 +10,7 @@ import (
 
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/drive"
+	"github.com/sylphiras/phoenix-panel/internal/privacy"
 )
 
 // Mount as drive (Phoenix): the server's WebDAV address and the user's app
@@ -46,7 +47,7 @@ type drivePassword struct {
 	Password string `json:"password,omitempty"`
 }
 
-func (h *Handler) drivePasswordJSON(p *drive.Password) drivePassword {
+func (h *Handler) drivePasswordJSON(p *drive.Password, hideIP bool) drivePassword {
 	format := func(t *time.Time) *string {
 		if t == nil {
 			return nil
@@ -54,7 +55,7 @@ func (h *Handler) drivePasswordJSON(p *drive.Password) drivePassword {
 		s := t.In(h.location()).Format(time.RFC3339)
 		return &s
 	}
-	return drivePassword{ID: p.ID, Name: p.Name, CreatedAt: format(p.CreatedAt), LastUsedAt: format(p.LastUsedAt), LastUsedIP: p.LastUsedIP}
+	return drivePassword{ID: p.ID, Name: p.Name, CreatedAt: format(p.CreatedAt), LastUsedAt: format(p.LastUsedAt), LastUsedIP: privacy.IPPtr(p.LastUsedIP, hideIP)}
 }
 
 func (h *Handler) driveInfo(w http.ResponseWriter, r *http.Request) error {
@@ -68,7 +69,7 @@ func (h *Handler) driveInfo(w http.ResponseWriter, r *http.Request) error {
 	}
 	out := make([]drivePassword, 0, len(list))
 	for i := range list {
-		out = append(out, h.drivePasswordJSON(&list[i]))
+		out = append(out, h.drivePasswordJSON(&list[i], h.hideIPs(r)))
 	}
 	api.WriteJSON(w, http.StatusOK, map[string]any{
 		"object": "drive",
@@ -101,7 +102,7 @@ func (h *Handler) storeDrivePassword(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 	h.log(r, serverEvent(r, "server:drive.password-create").Property("name", name))
-	out := h.drivePasswordJSON(p)
+	out := h.drivePasswordJSON(p, h.hideIPs(r))
 	out.Password = token
 	api.WriteJSON(w, http.StatusOK, map[string]any{"object": "drive_password", "attributes": out})
 	return nil

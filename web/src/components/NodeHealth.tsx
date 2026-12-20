@@ -5,6 +5,7 @@ import { bytes, relative } from '../lib/format'
 import { useSite } from '../lib/site'
 import { useUser } from '../lib/user'
 import { useIsMobile } from '../lib/mobile'
+import { Sensitive } from '../lib/privacy'
 import { Badge, Button, Meter } from './ui'
 
 export interface NodeHealthItem {
@@ -91,7 +92,12 @@ function NodeTile({ node, detailed }: { node: NodeHealthItem; detailed: boolean 
             <p className="truncate font-medium text-fg">{node.name}</p>
             <p className="truncate text-xs text-zinc-500">
               {node.location}
-              {detailed && node.fqdn ? ` · ${node.fqdn}` : ''}
+              {detailed && node.fqdn && (
+                <>
+                  {' · '}
+                  <Sensitive value={node.fqdn} kind="host" />
+                </>
+              )}
             </p>
           </div>
         </div>

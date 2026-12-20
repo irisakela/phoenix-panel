@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Select, SuccessText, Table, Td, Textarea, Toggle } from '../../components/ui'
 import { api, useAction, useQuery, type Item, type List } from '../../lib/api'
+import { Sensitive, useMaskIps } from '../../lib/privacy'
 import { A, P, type AdminServer, type Data, type DatabaseHost, type Egg, type Mount, type Node } from './common'
 
 interface ServerVariable {
@@ -152,6 +153,7 @@ function DefaultStartup({ command, value, onUse }: { command: string; value: str
 
 export function NetworkCard({ server, onSaved }: { server: AdminServer; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('admin')
+  const mask = useMaskIps()
   const q = useQuery<Item<ServerWith>>(`${A}/servers/${server.id}?include=allocations`)
   const free = useQuery<List<Allocation>>(`${A}/nodes/${server.node}/allocations?per_page=500`)
   const [add, setAdd] = useState('')
@@ -184,7 +186,7 @@ export function NetworkCard({ server, onSaved }: { server: AdminServer; onSaved:
             {mine.map((al) => (
               <li key={al.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span className={mono}>
-                  {al.alias ?? al.ip}:{al.port}
+                  <Sensitive value={`${al.alias ?? al.ip}:${al.port}`} />
                   {al.id === server.allocation && (
                     <span className="ms-2">
                       <Badge tone="ember">{t('servers.primary')}</Badge>
@@ -209,7 +211,7 @@ export function NetworkCard({ server, onSaved }: { server: AdminServer; onSaved:
               <option value="">{t('servers.addAllocation')}</option>
               {available.map((al) => (
                 <option key={al.id} value={al.id}>
-                  {al.alias ?? al.ip}:{al.port}
+                  {mask(`${al.alias ?? al.ip}:${al.port}`)}
                 </option>
               ))}
             </Select>
@@ -341,6 +343,7 @@ export function MountsCard({ server }: { server: AdminServer }) {
 
 export function TransferCard({ server, onSaved }: { server: AdminServer; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('admin')
+  const mask = useMaskIps()
   const nodes = useQuery<List<Node>>(`${A}/nodes?per_page=100`)
   const [node, setNode] = useState('')
   const allocs = useQuery<List<Allocation>>(node ? `${A}/nodes/${node}/allocations?per_page=500` : null)
@@ -389,7 +392,7 @@ export function TransferCard({ server, onSaved }: { server: AdminServer; onSaved
               <option value="">–</option>
               {free.map((al) => (
                 <option key={al.id} value={al.id}>
-                  {al.ip}:{al.port}
+                  {mask(`${al.ip}:${al.port}`)}
                 </option>
               ))}
             </Select>
@@ -402,7 +405,7 @@ export function TransferCard({ server, onSaved }: { server: AdminServer; onSaved
                 .filter((al) => String(al.id) !== allocation)
                 .map((al) => (
                   <option key={al.id} value={al.id}>
-                    {al.ip}:{al.port}
+                    {mask(`${al.ip}:${al.port}`)}
                   </option>
                 ))}
             </Select>

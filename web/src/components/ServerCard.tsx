@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, useQuery, type Item } from '../lib/api'
 import { bytes } from '../lib/format'
+import { useMaskIps } from '../lib/privacy'
 import type { Resources, Server } from '../lib/types'
 import { Badge, Button, Modal, Spinner } from './ui'
 import { Slot } from '../extensions/Slot'
@@ -154,6 +155,7 @@ export function ServerCard({
   dragging?: boolean
 }) {
   const { t } = useTranslation(['dashboard', 'server'])
+  const mask = useMaskIps()
   const blocked = server.is_suspended || server.is_installing || server.is_transferring || server.is_node_under_maintenance
   const res = useQuery<Item<Resources>>(blocked ? null : `/api/client/servers/${server.identifier}/resources`, { interval: 15000 })
   const r = res.data?.attributes
@@ -260,7 +262,7 @@ export function ServerCard({
       <div className="pointer-events-none relative flex items-center justify-between gap-3 lg:contents">
         <p className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-zinc-400 lg:w-48 lg:shrink-0">
           <Glyph d={glyphs.network} className="size-4 shrink-0 text-zinc-500" />
-          <span className="truncate">{alloc ? `${alloc.ip_alias ?? alloc.ip}:${alloc.port}` : server.identifier}</span>
+          <span className="truncate">{alloc ? mask(`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`) : server.identifier}</span>
         </p>
         <div className="pointer-events-none relative flex shrink-0 items-center gap-0.5 lg:order-last">
           {!blocked && <PowerControls server={server} state={state} onChange={() => void res.reload()} onError={setPowerError} />}

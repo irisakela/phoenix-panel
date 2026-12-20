@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { qs, useQuery, type List } from '../lib/api'
 import { dateTime, relative } from '../lib/format'
+import { Sensitive, useMaskIps } from '../lib/privacy'
 import type { ActivityLog } from '../lib/types'
 import { Badge, Card, Empty, ErrorText, Loading, Pager } from './ui'
 
@@ -14,6 +15,7 @@ function value(v: unknown): string {
 /** A paginated activity log from a Client API activity endpoint. */
 export function ActivityList({ url }: { url: string }) {
   const { t } = useTranslation()
+  const mask = useMaskIps()
   const [page, setPage] = useState(1)
   const q = useQuery<List<ActivityLog>>(`${url}${qs({ page, per_page: 25, include: 'actor' })}`)
   const list = q.data?.data.map((d) => d.attributes) ?? []
@@ -42,7 +44,7 @@ export function ActivityList({ url }: { url: string }) {
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {props.map(([k, v]) => (
                         <span key={k} className="max-w-full truncate rounded-md bg-tint/[0.04] px-1.5 py-0.5 font-mono text-xs text-zinc-400">
-                          {k}: {value(v)}
+                          {k}: {mask(value(v))}
                         </span>
                       ))}
                     </div>
@@ -50,7 +52,11 @@ export function ActivityList({ url }: { url: string }) {
                 </div>
                 <div className="shrink-0 text-end text-xs text-zinc-500" title={dateTime(a.timestamp)}>
                   <p>{relative(a.timestamp)}</p>
-                  {a.ip && <p className="font-mono">{a.ip}</p>}
+                  {a.ip && (
+                    <p className="font-mono">
+                      <Sensitive value={a.ip} />
+                    </p>
+                  )}
                 </div>
               </li>
             )

@@ -65,5 +65,10 @@
   "footer": {
     "source": "Source code on GitHub",
     "supportPhoenix": "Support Phoenix"
+  },
+  "privacy": {
+    "reveal": "Hidden for privacy. Click to show",
+    "hide": "Hide again",
+    "withheld": "Hidden by the panel administrator"
   }
 }

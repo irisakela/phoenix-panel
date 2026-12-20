@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, Card, ConfirmButton, Copyable, ErrorText, Input, Loading, Table, Td } from '../../components/ui'
+import { Badge, Button, Card, ConfirmButton, ErrorText, Input, Loading, Table, Td } from '../../components/ui'
 import { api, useAction, useQuery, type List } from '../../lib/api'
 import type { Allocation } from '../../lib/types'
+import { Sensitive } from '../../lib/privacy'
 import { useServer } from './context'
 
 export function Network() {
@@ -33,7 +34,7 @@ export function Network() {
             <tr key={al.id}>
               <Td>
                 <div className="flex items-center gap-2">
-                  <Copyable value={`${al.ip_alias ?? al.ip}:${al.port}`} />
+                  <Sensitive value={`${al.ip_alias ?? al.ip}:${al.port}`} copy />
                   {al.is_default && <Badge tone="ember">{t('network.primary')}</Badge>}
                 </div>
               </Td>

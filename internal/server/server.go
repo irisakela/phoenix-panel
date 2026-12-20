@@ -39,6 +39,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/passkeys"
+	"github.com/sylphiras/phoenix-panel/internal/privacy"
 	"github.com/sylphiras/phoenix-panel/internal/remote"
 	"github.com/sylphiras/phoenix-panel/internal/s3"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
@@ -317,6 +318,7 @@ func (s *Server) routes() http.Handler {
 					r.Route("/nodes/health", s.nodeHealth.Routes)
 					r.Route("/account/sso", s.sso.AccountRoutes)
 					r.Route("/account/passkeys", s.passkeys.AccountRoutes)
+					r.Route("/account/privacy", (&privacy.Handler{DB: s.db, Log: s.log}).AccountRoutes)
 				})
 			}
 		})
@@ -489,6 +491,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		Domains         bool `json:"domains"`
 		UserDomains     bool `json:"user_domains"`
 		Drive           bool `json:"drive"`
+		HideIPs         bool `json:"hide_ips"`
 	}
 	out := struct {
 		Name          string      `json:"name"`
@@ -523,6 +526,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 			Domains:         s.settings.Bool(ctx, domains.KeyEnabled),
 			UserDomains:     s.settings.Bool(ctx, domains.KeyEnabled) && s.settings.Bool(ctx, domains.KeyUserDomains),
 			Drive:           s.settings.Bool(ctx, drive.KeyEnabled),
+			HideIPs:         s.settings.Bool(ctx, privacy.KeyHideIPs),
 		}
 		if s.sso != nil {
 			for _, p := range s.sso.Enabled(ctx) {

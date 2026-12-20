@@ -20,6 +20,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/orderedmap"
+	"github.com/sylphiras/phoenix-panel/internal/privacy"
 	"github.com/sylphiras/phoenix-panel/internal/servers"
 	"github.com/sylphiras/phoenix-panel/internal/wings"
 )
@@ -411,8 +412,10 @@ type clientAllocationAttrs struct {
 	IsDefault bool    `json:"is_default"`
 }
 
-func allocationItem(a *models.Allocation, s *models.Server) api.Item {
-	return api.NewItem("allocation", clientAllocationAttrs{a.ID, a.IP, a.IPAlias, a.Port, a.Notes, s.AllocationID == a.ID})
+// allocationItem is the client AllocationTransformer. hideIP withholds IP
+// addresses (privacy.KeyHideIPs); a host name alias stays visible.
+func allocationItem(a *models.Allocation, s *models.Server, hideIP bool) api.Item {
+	return api.NewItem("allocation", clientAllocationAttrs{a.ID, privacy.IP(a.IP, hideIP), privacy.IPPtr(a.IPAlias, hideIP), a.Port, a.Notes, s.AllocationID == a.ID})
 }
 
 type clientVariableAttrs struct {
@@ -427,6 +430,22 @@ type clientVariableAttrs struct {
 
 func variableItem(v *servers.Variable) api.Item {
 	return api.NewItem("egg_variable", clientVariableAttrs{v.Name, v.Description, v.EnvVariable, v.DefaultValue, v.ServerValue, v.UserEditable, v.Rules})
+}
+
+// hideIPs reports whether the request's user must not see IP addresses.
+func (h *Handler) hideIPs(r *http.Request) bool {
+	return privacy.HideIPsFor(r.Context(), h.Settings, user(r))
+}
+
+// maskedAllocation returns a, or a copy without its IP address when hide is
+// set, for showing {{SERVER_IP}} in the startup command.
+func maskedAllocation(a *models.Allocation, hide bool) *models.Allocation {
+	if a == nil || !hide {
+		return a
+	}
+	c := *a
+	c.IP = privacy.IP(c.IP, true)
+	return &c
 }
 
 // invocation is StartupCommandService::handle.
@@ -478,6 +497,7 @@ func (h *Handler) eggFeatures(ctx context.Context, eggID uint32) (json.RawMessag
 // (allocations, variables) and the requested ones (egg, subusers).
 func (h *Handler) serverItem(ctx context.Context, viewer *models.User, s *models.Server, sub *models.Subuser, inc api.Includes) (api.Item, error) {
 	sc := &serverCtx{Server: s, Subuser: sub}
+	hideIP := privacy.HideIPsFor(ctx, h.Settings, viewer)
 	var node models.Node
 	if err := h.DB.GetContext(ctx, &node, "SELECT * FROM nodes WHERE id = ?", s.NodeID); err != nil {
 		return api.Item{}, err
@@ -512,10 +532,10 @@ func (h *Handler) serverItem(ctx context.Context, viewer *models.User, s *models
 	it := api.NewItem("server", clientServerAttrs{
 		ServerOwner: viewer.ID == s.OwnerID, Identifier: identifier, DeprecatedUUIDShort: s.UUIDShort,
 		ServerIdentifier: models.Identifier("serv", s.UUID), InternalID: s.ID, UUID: s.UUID, Name: s.Name,
-		Node: node.Name, IsNodeUnderMaintenance: node.MaintenanceMode, SFTPDetails: sftpDetails{node.FQDN, node.DaemonSFTP},
+		Node: node.Name, IsNodeUnderMaintenance: node.MaintenanceMode, SFTPDetails: sftpDetails{privacy.IP(node.FQDN, hideIP), node.DaemonSFTP},
 		Description: s.Description,
 		Limits:      clientLimits{s.Memory, s.Swap, s.Disk, s.IO, s.CPU, s.Threads, s.OOMDisabled},
-		Invocation:  invocation(s, primary, vars, !sc.can(viewer, PermStartupRead)), DockerImage: s.Image,
+		Invocation:  invocation(s, maskedAllocation(primary, hideIP), vars, !sc.can(viewer, PermStartupRead)), DockerImage: s.Image,
 		EggFeatures: feats, FeatureLimits: clientFeatureLimits{s.DatabaseLimit, s.AllocationLimit, s.BackupLimit},
 		Status: s.Status, IsSuspended: servers.IsSuspended(s), IsInstalling: !servers.IsInstalled(s),
 		IsTransferring: transferring > 0, SkipScripts: s.SkipScripts,
@@ -527,11 +547,11 @@ func (h *Handler) serverItem(ctx context.Context, viewer *models.User, s *models
 		if primary != nil {
 			p := *primary
 			p.Notes = nil
-			list.Data = append(list.Data, allocationItem(&p, s))
+			list.Data = append(list.Data, allocationItem(&p, s, hideIP))
 		}
 	} else {
 		for i := range allocs {
-			list.Data = append(list.Data, allocationItem(&allocs[i], s))
+			list.Data = append(list.Data, allocationItem(&allocs[i], s, hideIP))
 		}
 	}
 	it.With("allocations", list)
