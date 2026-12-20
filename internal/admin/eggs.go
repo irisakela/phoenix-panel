@@ -804,3 +804,92 @@ func (h *Handler) updateEggFromImport(w http.ResponseWriter, r *http.Request) er
 	api.NoContent(w)
 	return nil
 }
+
+// ---- Egg catalog (eggs.pterodactyl.io) ----
+
+// listCatalog lists the eggs on eggs.pterodactyl.io; ?refresh=1 reads them
+// again instead of using the cached list.
+func (h *Handler) listCatalog(w http.ResponseWriter, r *http.Request) error {
+	refresh := r.URL.Query().Get("refresh") == "1"
+	cat, err := h.catalog().List(r.Context(), refresh)
+	if err != nil {
+		return err
+	}
+	api.WriteJSON(w, http.StatusOK, map[string]any{"data": cat})
+	return nil
+}
+
+// importFromCatalog downloads an egg from the catalog and imports it into
+// a nest, like an uploaded file.
+func (h *Handler) importFromCatalog(w http.ResponseWriter, r *http.Request) error {
+	in, err := api.ReadInput(r)
+	if err != nil {
+		return err
+	}
+	rules := api.Rules{
+		{Field: "id", Rules: "required|string|max:512"},
+		{Field: "import_to_nest", Rules: "bail|required|integer|exists:nests,id"},
+	}
+	if err := h.validator().Validate(r.Context(), in, rules); err != nil {
+		return err
+	}
+	raw, _, err := h.catalog().Fetch(r.Context(), in.String("id"))
+	if err != nil {
+		return err
+	}
+	parsed, err := eggs.Parse(raw)
+	if err != nil {
+		return err
+	}
+	tx, err := h.DB.BeginTxx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	id, err := eggs.Import(r.Context(), tx, uint32(in.Int("import_to_nest")), parsed)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	api.WriteJSON(w, http.StatusCreated, map[string]any{"data": map[string]any{"id": id}})
+	return nil
+}
+
+// updateEggFromCatalog replaces an egg with a catalog egg, like "Update
+// from file".
+func (h *Handler) updateEggFromCatalog(w http.ResponseWriter, r *http.Request) error {
+	egg, err := bind[models.Egg](r, h.DB, "egg", "SELECT * FROM eggs WHERE id = ?")
+	if err != nil {
+		return err
+	}
+	in, err := api.ReadInput(r)
+	if err != nil {
+		return err
+	}
+	if err := h.validator().Validate(r.Context(), in, api.Rules{{Field: "id", Rules: "required|string|max:512"}}); err != nil {
+		return err
+	}
+	raw, _, err := h.catalog().Fetch(r.Context(), in.String("id"))
+	if err != nil {
+		return err
+	}
+	parsed, err := eggs.Parse(raw)
+	if err != nil {
+		return err
+	}
+	tx, err := h.DB.BeginTxx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := eggs.Update(r.Context(), tx, egg.ID, parsed); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	api.NoContent(w)
+	return nil
+}
