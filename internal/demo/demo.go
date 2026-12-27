@@ -125,7 +125,7 @@ type host struct{ salt, hash string }
 // parameters below make each guess cost about half a second of CPU and 64 MiB
 // of memory, which is the most a public file can do.
 var allowedHosts = []host{
-	{salt: "178529ae37adf8380bdadba098ce9a19", hash: "8b0409ae8921b52f8ec68a73f3222ce2caa2d3bdbcfe3d778d8f8a6760a39391"},
+	{salt: "9eaba9db24bf89d3abd6d59eb51ce81f", hash: "3193d39cabf15b03604097f587f4ca0fce597de5d4ddad95fb9af3285abfe251"},
 }
 
 // Argon2id parameters for allowedHosts. Changing them changes every hash.
